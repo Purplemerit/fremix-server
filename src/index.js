@@ -16,13 +16,18 @@ const app = express();
 connectDB();
 
 // Initialize Better Auth after environment variables are loaded
-const { createAuth } = require('./config/auth');
+const { createAuth, initializeAuthDb } = require('./config/auth');
 let auth;
+let authDb;
 
 // Initialize Better Auth asynchronously
 (async () => {
   try {
+    authDb = await initializeAuthDb();
     auth = await createAuth();
+    // Store auth instance and db in app for use in middleware
+    app.set('auth', auth);
+    app.set('authDb', authDb);
     console.log('Better Auth initialized successfully');
   } catch (err) {
     console.error('Failed to initialize Better Auth:', err);
@@ -63,8 +68,7 @@ app.get('/', (req, res) => {
 
 // API Routes
 app.use('/api/v1/health', require('./routes/health.routes'));
-// Add more routes here as needed
-// app.use('/api/v1/users', require('./routes/user.routes'));
+app.use('/api/user', require('./routes/user.routes'));
 
 // Error handling middleware
 app.use((err, req, res, next) => {
