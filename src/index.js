@@ -4,6 +4,7 @@ const cors = require('cors');
 const helmet = require('helmet');
 const morgan = require('morgan');
 const connectDB = require('./config/database');
+const { toNodeHandler } = require('better-auth/node');
 
 // Load environment variables
 dotenv.config();
@@ -14,15 +15,42 @@ const app = express();
 // Connect to MongoDB
 connectDB();
 
+// Initialize Better Auth after environment variables are loaded
+const { createAuth } = require('./config/auth');
+let auth;
+
+// Initialize Better Auth asynchronously
+(async () => {
+  try {
+    auth = await createAuth();
+    console.log('Better Auth initialized successfully');
+  } catch (err) {
+    console.error('Failed to initialize Better Auth:', err);
+    process.exit(1);
+  }
+})();
+
 // Middleware
 app.use(helmet()); // Security headers
 app.use(cors({
-  origin: process.env.CLIENT_URL || 'http://localhost:3000',
+  origin: [
+    process.env.CLIENT_URL || 'http://localhost:3000',
+    'http://localhost:8080',
+    'http://localhost:3000'
+  ],
   credentials: true
 }));
 app.use(morgan('dev')); // Logging
 app.use(express.json()); // Parse JSON bodies
 app.use(express.urlencoded({ extended: true })); // Parse URL-encoded bodies
+
+// Better Auth Routes - Mount auth handler for all /api/auth routes
+app.use('/api/auth', (req, res, next) => {
+  if (!auth) {
+    return res.status(503).json({ error: 'Authentication service is initializing' });
+  }
+  return toNodeHandler(auth)(req, res, next);
+});
 
 // Routes
 app.get('/', (req, res) => {
@@ -37,7 +65,6 @@ app.get('/', (req, res) => {
 app.use('/api/v1/health', require('./routes/health.routes'));
 // Add more routes here as needed
 // app.use('/api/v1/users', require('./routes/user.routes'));
-// app.use('/api/v1/auth', require('./routes/auth.routes'));
 
 // Error handling middleware
 app.use((err, req, res, next) => {
