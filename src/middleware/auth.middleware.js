@@ -1,42 +1,70 @@
+const User = require('../models/User.model');
+
 /**
- * Authentication middleware using Better Auth
- * Verifies the session and attaches user and auth instance to request
+ * Middleware to verify authentication
+ * Checks if user has valid session cookie
  */
-const requireAuth = async (req, res, next) => {
+const authenticate = async (req, res, next) => {
   try {
-    // Get auth instance from app (set in index.js)
-    const auth = req.app.get('auth');
-    const db = req.app.get('authDb');
+    const sessionToken = req.cookies.session_token;
 
-    if (!auth || !db) {
-      return res.status(503).json({
-        success: false,
-        message: 'Authentication service is not available'
-      });
-    }
-
-    // Get session from request headers/cookies
-    const session = await auth.api.getSession({
-      headers: req.headers
-    });
-
-    if (!session || !session.user) {
+    if (!sessionToken) {
       return res.status(401).json({
         success: false,
-        message: 'Unauthorized - Please sign in'
+        message: 'Authentication required'
       });
     }
 
-    // Attach user, auth instance, and db to request for use in controllers
-    req.user = session.user;
-    req.session = session.session;
-    req.auth = auth;
-    req.db = db;
+    // Find session in database
+    const session = await req.db.collection('sessions').findOne({
+      token: sessionToken,
+      expiresAt: { $gt: new Date() }
+    });
+
+    if (!session) {
+      res.clearCookie('session_token', {
+        httpOnly: true,
+        secure: process.env.NODE_ENV === 'production',
+        sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'lax',
+        path: '/'
+      });
+
+      return res.status(401).json({
+        success: false,
+        message: 'Session expired or invalid'
+      });
+    }
+
+    // Get user details
+    const user = await User.findById(session.userId);
+
+    if (!user || !user.isActive) {
+      await req.db.collection('sessions').deleteOne({ token: sessionToken });
+      res.clearCookie('session_token', {
+        httpOnly: true,
+        secure: process.env.NODE_ENV === 'production',
+        sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'lax',
+        path: '/'
+      });
+
+      return res.status(401).json({
+        success: false,
+        message: 'User not found or deactivated'
+      });
+    }
+
+    // Attach user to request
+    req.user = {
+      id: user._id.toString(),
+      email: user.email,
+      name: user.name,
+      role: user.role
+    };
 
     next();
   } catch (error) {
-    console.error('Auth middleware error:', error);
-    return res.status(401).json({
+    console.error('Authentication error:', error);
+    res.status(500).json({
       success: false,
       message: 'Authentication failed',
       error: error.message
@@ -44,6 +72,32 @@ const requireAuth = async (req, res, next) => {
   }
 };
 
+/**
+ * Middleware to check if user has admin role
+ */
+const requireAdmin = (req, res, next) => {
+  if (!req.user) {
+    return res.status(401).json({
+      success: false,
+      message: 'Authentication required'
+    });
+  }
+
+  if (req.user.role !== 'admin') {
+    return res.status(403).json({
+      success: false,
+      message: 'Admin access required'
+    });
+  }
+
+  next();
+};
+
+// Keep requireAuth as alias for backward compatibility
+const requireAuth = authenticate;
+
 module.exports = {
-  requireAuth
+  authenticate,
+  requireAuth,
+  requireAdmin
 };

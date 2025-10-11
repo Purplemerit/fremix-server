@@ -1,47 +1,9 @@
 const { ObjectId } = require('mongodb');
-const crypto = require('crypto');
-const util = require('util');
-
-// Promisify scrypt for async/await usage
-const scrypt = util.promisify(crypto.scrypt);
-
-// Better Auth's scrypt configuration (from their source code)
-const SCRYPT_CONFIG = {
-  N: 16384,
-  r: 16,
-  p: 1,
-  dkLen: 64
-};
-
-// Hash password using the same method as Better Auth
-async function hashPasswordBetterAuth(password) {
-  const salt = crypto.randomBytes(16).toString('hex');
-  const derivedKey = await scrypt(password, salt, SCRYPT_CONFIG.dkLen, {
-    N: SCRYPT_CONFIG.N,
-    r: SCRYPT_CONFIG.r,
-    p: SCRYPT_CONFIG.p,
-    maxmem: 128 * SCRYPT_CONFIG.N * SCRYPT_CONFIG.r * 2
-  });
-  return `${salt}:${derivedKey.toString('hex')}`;
-}
-
-// Verify password using the same method as Better Auth
-async function verifyPasswordBetterAuth(password, hash) {
-  const [salt, key] = hash.split(':');
-  if (!salt || !key) {
-    throw new Error('Invalid password hash');
-  }
-  const derivedKey = await scrypt(password, salt, SCRYPT_CONFIG.dkLen, {
-    N: SCRYPT_CONFIG.N,
-    r: SCRYPT_CONFIG.r,
-    p: SCRYPT_CONFIG.p,
-    maxmem: 128 * SCRYPT_CONFIG.N * SCRYPT_CONFIG.r * 2
-  });
-  return crypto.timingSafeEqual(Buffer.from(key, 'hex'), derivedKey);
-}
+const bcrypt = require('bcryptjs');
+const User = require('../models/User.model');
 
 /**
- * Update user username
+ * Update user username (or name)
  * @route PATCH /api/user/username
  * @access Private
  */
@@ -49,7 +11,6 @@ const updateUsername = async (req, res) => {
   try {
     const { username } = req.body;
     const userId = req.user.id;
-    const db = req.db;
 
     if (!username || username.trim() === '') {
       return res.status(400).json({
@@ -58,48 +19,28 @@ const updateUsername = async (req, res) => {
       });
     }
 
-    // Validate username format (alphanumeric, underscore, hyphen, 3-20 chars)
-    const usernameRegex = /^[a-zA-Z0-9_-]{3,20}$/;
+    // Validate username format (alphanumeric, underscore, hyphen, space, 3-50 chars)
+    const usernameRegex = /^[a-zA-Z0-9_\s-]{3,50}$/;
     if (!usernameRegex.test(username)) {
       return res.status(400).json({
         success: false,
-        message: 'Username must be 3-20 characters and contain only letters, numbers, underscores, or hyphens'
+        message: 'Username must be 3-50 characters and contain only letters, numbers, spaces, underscores, or hyphens'
       });
     }
 
-    // Convert userId string to ObjectId
-    const userObjectId = new ObjectId(userId);
+    // Get user
+    const user = await User.findById(userId);
 
-    // Check if username already exists (case-insensitive)
-    const existingUser = await db.collection('user').findOne({
-      username: { $regex: new RegExp(`^${username}$`, 'i') },
-      _id: { $ne: userObjectId }
-    });
-
-    if (existingUser) {
-      return res.status(409).json({
-        success: false,
-        message: 'Username already taken'
-      });
-    }
-
-    // Update username
-    const result = await db.collection('user').updateOne(
-      { _id: userObjectId },
-      {
-        $set: {
-          username: username,
-          updatedAt: new Date()
-        }
-      }
-    );
-
-    if (result.matchedCount === 0) {
+    if (!user) {
       return res.status(404).json({
         success: false,
         message: 'User not found'
       });
     }
+
+    // Update name (we're using the name field for display names)
+    user.name = username;
+    await user.save();
 
     res.json({
       success: true,
@@ -124,8 +65,6 @@ const updateUsername = async (req, res) => {
 const updatePassword = async (req, res) => {
   try {
     const { currentPassword, newPassword } = req.body;
-    const userEmail = req.user.email;
-    const auth = req.auth;
 
     if (!currentPassword || !newPassword) {
       return res.status(400).json({
@@ -135,30 +74,25 @@ const updatePassword = async (req, res) => {
     }
 
     // Validate new password strength
-    if (newPassword.length < 8) {
+    if (newPassword.length < 6) {
       return res.status(400).json({
         success: false,
-        message: 'New password must be at least 8 characters long'
+        message: 'New password must be at least 6 characters long'
       });
     }
 
-    // Get current password hash and verify it
-    const userObjectId = new ObjectId(req.user.id);
-    const db = req.db;
-    const account = await db.collection('account').findOne({
-      userId: userObjectId,
-      providerId: 'credential'
-    });
+    // Get user with password field
+    const user = await User.findById(req.user.id).select('+password');
 
-    if (!account || !account.password) {
+    if (!user || !user.password) {
       return res.status(400).json({
         success: false,
-        message: 'No password account found for this user'
+        message: 'User not found'
       });
     }
 
-    // Verify current password using our Better Auth-compatible verifyPassword function
-    const isPasswordValid = await verifyPasswordBetterAuth(currentPassword, account.password);
+    // Verify current password
+    const isPasswordValid = await bcrypt.compare(currentPassword, user.password);
 
     if (!isPasswordValid) {
       return res.status(401).json({
@@ -167,33 +101,17 @@ const updatePassword = async (req, res) => {
       });
     }
 
-    // Hash the new password using our Better Auth-compatible hashPassword function
-    const newHashedPassword = await hashPasswordBetterAuth(newPassword);
+    // Hash the new password
+    const salt = await bcrypt.genSalt(10);
+    const newHashedPassword = await bcrypt.hash(newPassword, salt);
 
-    // Update password in accounts collection
-    const result = await db.collection('account').updateOne(
-      {
-        userId: userObjectId,
-        providerId: 'credential'
-      },
-      {
-        $set: {
-          password: newHashedPassword,
-          updatedAt: new Date()
-        }
-      }
-    );
-
-    if (result.matchedCount === 0) {
-      return res.status(500).json({
-        success: false,
-        message: 'Failed to update password'
-      });
-    }
+    // Update password
+    user.password = newHashedPassword;
+    await user.save();
 
     // Invalidate all sessions for this user for security
-    await db.collection('session').deleteMany({
-      userId: userObjectId
+    await req.db.collection('sessions').deleteMany({
+      userId: new ObjectId(req.user.id)
     });
 
     res.json({
