@@ -31,6 +31,9 @@ async function createAuth() {
   // Initialize database first
   const db = await initializeAuthDb();
 
+  const isProduction = process.env.NODE_ENV === 'production';
+  const baseURL = process.env.BETTER_AUTH_URL || 'http://localhost:5000';
+
   return betterAuth({
     database: mongodbAdapter(db),
     emailAndPassword: {
@@ -46,12 +49,26 @@ async function createAuth() {
       },
     },
     secret: process.env.BETTER_AUTH_SECRET,
-    baseURL: process.env.BETTER_AUTH_URL || 'http://localhost:5000',
+    baseURL: baseURL,
     trustedOrigins: [
       process.env.CLIENT_URL || 'http://localhost:3000',
       'http://localhost:8080',
       'http://localhost:3000'
     ],
+    session: {
+      cookieCache: {
+        enabled: true,
+        maxAge: 5 * 60, // 5 minutes cache
+      },
+    },
+    advanced: {
+      cookieOptions: {
+        sameSite: isProduction ? 'none' : 'lax',
+        secure: isProduction, // Only use secure cookies in production (HTTPS)
+        httpOnly: true,
+        path: '/',
+      },
+    },
   });
 }
 
