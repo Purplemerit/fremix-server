@@ -18,9 +18,26 @@ const userSchema = new mongoose.Schema(
     },
     password: {
       type: String,
-      required: [true, 'Password is required'],
+      required: function() {
+        // Password is only required if no OAuth provider is used
+        return !this.provider || this.provider === 'local';
+      },
       minlength: [6, 'Password must be at least 6 characters'],
       select: false // Don't return password by default
+    },
+    provider: {
+      type: String,
+      enum: ['local', 'google', 'github'],
+      default: 'local'
+    },
+    providerId: {
+      type: String,
+      sparse: true, // Allows null values but ensures uniqueness when set
+      index: true
+    },
+    avatar: {
+      type: String,
+      default: null
     },
     role: {
       type: String,

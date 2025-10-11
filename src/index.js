@@ -1,14 +1,16 @@
-const express = require('express');
 const dotenv = require('dotenv');
+
+// Load environment variables FIRST before any other imports
+dotenv.config();
+
+const express = require('express');
 const cors = require('cors');
 const helmet = require('helmet');
 const morgan = require('morgan');
 const cookieParser = require('cookie-parser');
+const passport = require('./config/passport');
 const connectDB = require('./config/database');
 const mongoose = require('mongoose');
-
-// Load environment variables
-dotenv.config();
 
 // Initialize Express app
 const app = express();
@@ -21,8 +23,7 @@ app.use(helmet()); // Security headers
 app.use(cors({
   origin: [
     process.env.CLIENT_URL || 'http://localhost:3000',
-    'http://localhost:8080',
-    'http://localhost:3000'
+    'http://localhost:8080'
   ],
   credentials: true
 }));
@@ -30,6 +31,9 @@ app.use(morgan('dev')); // Logging
 app.use(express.json()); // Parse JSON bodies
 app.use(express.urlencoded({ extended: true })); // Parse URL-encoded bodies
 app.use(cookieParser()); // Parse cookies
+
+// Initialize Passport
+app.use(passport.initialize());
 
 // Attach MongoDB database to request for sessions
 app.use((req, res, next) => {
