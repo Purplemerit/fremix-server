@@ -57,6 +57,7 @@ app.use('/api/user', require('./routes/user.routes'));
 
 // Register component routes
 app.use('/api/components', require('./routes/component.routes'));
+app.use('/api/favourites', require('./routes/favourite.routes'));
 
 // Error handling middleware
 app.use((err, req, res, next) => {
