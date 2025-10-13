@@ -55,6 +55,9 @@ app.use('/api/auth', require('./routes/auth.routes'));
 app.use('/api/v1/health', require('./routes/health.routes'));
 app.use('/api/user', require('./routes/user.routes'));
 
+// Register component routes
+app.use('/api/components', require('./routes/component.routes'));
+
 // Error handling middleware
 app.use((err, req, res, next) => {
   console.error(err.stack);
