@@ -12,4 +12,10 @@ router.patch('/username', updateUsername);
 // PATCH /api/user/password - Update password
 router.patch('/password', updatePassword);
 
+/**
+ * DELETE /api/users/:id - Delete user account
+ * Secured with authentication middleware
+ */
+router.delete('/:id', requireAuth, require('../controllers/user.controller').deleteUser);
+
 module.exports = router;

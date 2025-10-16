@@ -128,7 +128,61 @@ const updatePassword = async (req, res) => {
   }
 };
 
+/**
+ * Delete user account and all related data
+ * @route DELETE /api/users/:id
+ * @access Private
+ */
+const Favourite = require('../models/Favourite.model');
+const Component = require('../models/Component.model');
+
+const deleteUser = async (req, res) => {
+  try {
+    const userId = req.params.id;
+
+    // Only allow user to delete their own account or admin
+    if (req.user.id !== userId && req.user.role !== 'admin') {
+      return res.status(403).json({
+        success: false,
+        message: 'You do not have permission to delete this account'
+      });
+    }
+
+    // Remove all favourites for this user
+    await Favourite.deleteMany({ user: userId });
+
+    // Remove all components created by this user
+    await Component.deleteMany({ createdBy: userId });
+
+    // Remove user from database
+    const user = await User.findByIdAndDelete(userId);
+
+    if (!user) {
+      return res.status(404).json({
+        success: false,
+        message: 'User not found'
+      });
+    }
+
+    // Remove all sessions for this user
+    await req.db.collection('sessions').deleteMany({ userId: userId });
+
+    res.json({
+      success: true,
+      message: 'Account and all related data deleted successfully'
+    });
+  } catch (error) {
+    console.error('Delete user error:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Failed to delete account',
+      error: error.message
+    });
+  }
+};
+
 module.exports = {
   updateUsername,
-  updatePassword
+  updatePassword,
+  deleteUser
 };
