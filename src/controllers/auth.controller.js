@@ -41,7 +41,7 @@ const register = async (req, res) => {
 
     // Create session
     const sessionToken = crypto.randomBytes(32).toString('hex');
-    const sessionExpiry = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000); // 7 days
+    const sessionExpiry = new Date(Date.now() + 2 * 60 * 60 * 1000); // 2 hours
 
     // Store session in database
     await req.db.collection('sessions').insertOne({
@@ -57,7 +57,7 @@ const register = async (req, res) => {
       httpOnly: true,
       secure: isProduction,
       sameSite: isProduction ? 'none' : 'lax',
-      maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
+      maxAge: 2 * 60 * 60 * 1000, // 2 hours
       path: '/'
     });
 
@@ -127,7 +127,7 @@ const login = async (req, res) => {
 
     // Create session
     const sessionToken = crypto.randomBytes(32).toString('hex');
-    const sessionExpiry = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000); // 7 days
+    const sessionExpiry = new Date(Date.now() + 2 * 60 * 60 * 1000); // 2 hours
 
     // Store session in database
     await req.db.collection('sessions').insertOne({
@@ -143,7 +143,7 @@ const login = async (req, res) => {
       httpOnly: true,
       secure: isProduction,
       sameSite: isProduction ? 'none' : 'lax',
-      maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
+      maxAge: 2 * 60 * 60 * 1000, // 2 hours
       path: '/'
     });
 

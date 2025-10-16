@@ -32,7 +32,7 @@ router.get('/google/callback',
     try {
       // Create session for OAuth user
       const sessionToken = crypto.randomBytes(32).toString('hex');
-      const sessionExpiry = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000); // 7 days
+      const sessionExpiry = new Date(Date.now() + 2 * 60 * 60 * 1000); // 2 hours
 
       // Store session in database
       await req.db.collection('sessions').insertOne({
@@ -48,7 +48,7 @@ router.get('/google/callback',
         httpOnly: true,
         secure: isProduction,
         sameSite: isProduction ? 'none' : 'lax',
-        maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
+        maxAge: 2 * 60 * 60 * 1000, // 2 hours
         path: '/'
       });
 
@@ -78,7 +78,7 @@ router.get('/github/callback',
     try {
       // Create session for OAuth user
       const sessionToken = crypto.randomBytes(32).toString('hex');
-      const sessionExpiry = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000); // 7 days
+      const sessionExpiry = new Date(Date.now() + 2 * 60 * 60 * 1000); // 2 hours
 
       // Store session in database
       await req.db.collection('sessions').insertOne({
@@ -94,7 +94,7 @@ router.get('/github/callback',
         httpOnly: true,
         secure: isProduction,
         sameSite: isProduction ? 'none' : 'lax',
-        maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
+        maxAge: 2 * 60 * 60 * 1000, // 2 hours
         path: '/'
       });
 
