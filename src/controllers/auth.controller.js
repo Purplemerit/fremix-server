@@ -52,11 +52,12 @@ const register = async (req, res) => {
     });
 
     // Set session cookie
-    const isProduction = process.env.NODE_ENV === 'production';
+    // Always set cookie for cross-origin: SameSite=None, Secure=true, httpOnly, domain=localhost
     res.cookie('session_token', sessionToken, {
       httpOnly: true,
-      secure: isProduction,
-      sameSite: isProduction ? 'none' : 'lax',
+      secure: true,
+      sameSite: 'none',
+      domain: 'localhost',
       maxAge: 2 * 60 * 60 * 1000, // 2 hours
       path: '/'
     });
@@ -138,11 +139,12 @@ const login = async (req, res) => {
     });
 
     // Set session cookie
-    const isProduction = process.env.NODE_ENV === 'production';
+    // Always set cookie for cross-origin: SameSite=None, Secure=true, httpOnly, domain=localhost
     res.cookie('session_token', sessionToken, {
       httpOnly: true,
-      secure: isProduction,
-      sameSite: isProduction ? 'none' : 'lax',
+      secure: true,
+      sameSite: 'none',
+      domain: 'localhost',
       maxAge: 2 * 60 * 60 * 1000, // 2 hours
       path: '/'
     });
@@ -185,8 +187,9 @@ const logout = async (req, res) => {
     // Clear cookie
     res.clearCookie('session_token', {
       httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
-      sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'lax',
+      secure: true,
+      sameSite: 'none',
+      domain: 'localhost',
       path: '/'
     });
 
@@ -230,8 +233,9 @@ const getSession = async (req, res) => {
       // Session expired or invalid
       res.clearCookie('session_token', {
         httpOnly: true,
-        secure: process.env.NODE_ENV === 'production',
-        sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'lax',
+        secure: true,
+        sameSite: 'none',
+        domain: 'localhost',
         path: '/'
       });
 
@@ -249,8 +253,9 @@ const getSession = async (req, res) => {
       await req.db.collection('sessions').deleteOne({ token: sessionToken });
       res.clearCookie('session_token', {
         httpOnly: true,
-        secure: process.env.NODE_ENV === 'production',
-        sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'lax',
+        secure: true,
+        sameSite: 'none',
+        domain: 'localhost',
         path: '/'
       });
 
