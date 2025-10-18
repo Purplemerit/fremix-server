@@ -9,8 +9,26 @@ const ComponentSchema = new Schema(
     type: { type: String, required: true },
     language: { type: String, required: true },
     code: { type: String, required: true },
+
+    // Multi-code support for different technologies
+    htmlCode: { type: String },
+    cssCode: { type: String },
+    tailwindCode: { type: String },
+
     preview: { type: String },
     createdBy: { type: Types.ObjectId, ref: 'User', required: true },
+
+    // Creator status from submission
+    creatorStatus: {
+      type: String,
+      enum: ['original', 'found', 'modified']
+    },
+
+    // Metadata
+    views: { type: Number, default: 0 },
+    likes: { type: Number, default: 0 },
+    comments: { type: Number, default: 0 },
+    bookmarks: { type: Number, default: 0 },
   },
   {
     timestamps: { createdAt: 'createdAt', updatedAt: 'updatedAt' },

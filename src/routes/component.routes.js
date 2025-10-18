@@ -37,7 +37,9 @@ router.post('/', upload.single('preview'), async (req, res) => {
 // List all components
 router.get('/', async (req, res) => {
   try {
-    const components = await Component.find();
+    const components = await Component.find()
+      .populate('createdBy', 'name email avatar')
+      .sort({ createdAt: -1 });
     res.json(components);
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -47,7 +49,8 @@ router.get('/', async (req, res) => {
 // Get component by ID
 router.get('/:id', async (req, res) => {
   try {
-    const component = await Component.findById(req.params.id);
+    const component = await Component.findById(req.params.id)
+      .populate('createdBy', 'name email avatar');
     if (!component) return res.status(404).json({ error: 'Component not found' });
     res.json(component);
   } catch (err) {
