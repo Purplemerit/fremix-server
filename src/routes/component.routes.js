@@ -71,14 +71,21 @@ router.put('/:id', async (req, res) => {
 });
 
 // Delete component
-router.delete('/:id', async (req, res) => {
-  try {
-    const component = await Component.findByIdAndDelete(req.params.id);
-    if (!component) return res.status(404).json({ error: 'Component not found' });
-    res.json({ message: 'Component deleted' });
-  } catch (err) {
-    res.status(400).json({ error: err.message });
+const { requireAuth, requireAdmin } = require('../middleware/auth.middleware');
+
+router.delete(
+  '/:id',
+  requireAuth,
+  requireAdmin,
+  async (req, res) => {
+    try {
+      const component = await Component.findByIdAndDelete(req.params.id);
+      if (!component) return res.status(404).json({ error: 'Component not found' });
+      res.json({ message: 'Component deleted' });
+    } catch (err) {
+      res.status(400).json({ error: err.message });
+    }
   }
-});
+);
 
 module.exports = router;

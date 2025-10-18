@@ -181,8 +181,31 @@ const deleteUser = async (req, res) => {
   }
 };
 
+/**
+ * Get all users (admin only)
+ * @route GET /api/users
+ * @access Admin
+ */
+const getAllUsers = async (req, res) => {
+  try {
+    const users = await User.find({}, '-password').lean();
+    res.json({
+      success: true,
+      users
+    });
+  } catch (error) {
+    console.error('Get all users error:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Failed to fetch users',
+      error: error.message
+    });
+  }
+};
+
 module.exports = {
   updateUsername,
   updatePassword,
-  deleteUser
+  deleteUser,
+  getAllUsers
 };

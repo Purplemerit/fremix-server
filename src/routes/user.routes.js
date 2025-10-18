@@ -16,6 +16,21 @@ router.patch('/password', updatePassword);
  * DELETE /api/users/:id - Delete user account
  * Secured with authentication middleware
  */
-router.delete('/:id', requireAuth, require('../controllers/user.controller').deleteUser);
+router.delete(
+  '/:id',
+  require('../middleware/auth.middleware').requireAuth,
+  require('../middleware/auth.middleware').requireAdmin,
+  require('../controllers/user.controller').deleteUser
+);
+
+/**
+ * GET /api/users - Get all users (admin only)
+ */
+router.get(
+  '/',
+  require('../middleware/auth.middleware').requireAuth,
+  require('../middleware/auth.middleware').requireAdmin,
+  require('../controllers/user.controller').getAllUsers
+);
 
 module.exports = router;
