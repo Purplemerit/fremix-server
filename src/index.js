@@ -61,6 +61,9 @@ app.use('/api/components', require('./routes/component.routes'));
 app.use('/api/favourites', require('./routes/favourite.routes'));
 app.use('/api/submissions', require('./routes/submission.routes'));
 
+// Bug report routes
+app.use('/api', require('./routes/bugReport.routes'));
+
 // Error handling middleware
 app.use((err, req, res, next) => {
   console.error(err.stack);
