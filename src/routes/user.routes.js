@@ -1,6 +1,6 @@
 const express = require('express');
 const router = express.Router();
-const { updateUsername, updatePassword } = require('../controllers/user.controller');
+const { updateUsername, updatePassword, updateProfileFields } = require('../controllers/user.controller');
 const { requireAuth } = require('../middleware/auth.middleware');
 
 // Apply authentication middleware to all routes
@@ -11,6 +11,16 @@ router.patch('/username', updateUsername);
 
 // PATCH /api/user/password - Update password
 router.patch('/password', updatePassword);
+
+/**
+ * PATCH /api/user/profile - Update profile fields (location, socialMedia, website, bio)
+ * Requires authentication
+ */
+router.patch('/profile', updateProfileFields);
+
+// GET /api/user/profile - Get current authenticated user's profile
+const { getCurrentUserProfile } = require('../controllers/user.controller');
+router.get('/profile', getCurrentUserProfile);
 
 /**
  * DELETE /api/users/:id - Delete user account

@@ -65,13 +65,11 @@ const register = async (req, res) => {
     res.status(201).json({
       success: true,
       message: 'User registered successfully',
-      user: {
-        id: user._id,
-        name: user.name,
-        email: user.email,
-        role: user.role,
-        createdAt: user.createdAt
-      }
+      user: (() => {
+        const userObj = user.toJSON();
+        console.log('Register response user:', userObj);
+        return userObj;
+      })()
     });
   } catch (error) {
     console.error('Register error:', error);
@@ -152,13 +150,11 @@ const login = async (req, res) => {
     res.json({
       success: true,
       message: 'Login successful',
-      user: {
-        id: user._id,
-        name: user.name,
-        email: user.email,
-        role: user.role,
-        createdAt: user.createdAt
-      }
+      user: (() => {
+        const userObj = user.toJSON();
+        console.log('Login response user:', userObj);
+        return userObj;
+      })()
     });
   } catch (error) {
     console.error('Login error:', error);
@@ -267,13 +263,11 @@ const getSession = async (req, res) => {
 
     res.json({
       success: true,
-      user: {
-        id: user._id,
-        name: user.name,
-        email: user.email,
-        role: user.role,
-        createdAt: user.createdAt
-      }
+      user: (() => {
+        const userObj = user.toJSON();
+        console.log('Session response user:', userObj);
+        return userObj;
+      })()
     });
   } catch (error) {
     console.error('Get session error:', error);

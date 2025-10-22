@@ -47,6 +47,22 @@ const userSchema = new mongoose.Schema(
     isActive: {
       type: Boolean,
       default: true
+    },
+    location: {
+      type: String,
+      default: ''
+    },
+    socialMedia: {
+      type: String,
+      default: ''
+    },
+    website: {
+      type: String,
+      default: ''
+    },
+    bio: {
+      type: String,
+      default: ''
     }
   },
   {

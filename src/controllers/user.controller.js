@@ -203,9 +203,96 @@ const getAllUsers = async (req, res) => {
   }
 };
 
+/**
+ * Update user profile fields: location, socialMedia, website, bio
+ * @route PATCH /api/user/profile
+ * @access Private
+ */
+const updateProfileFields = async (req, res) => {
+  try {
+    const userId = req.user.id;
+    const { location, socialMedia, website, bio } = req.body;
+
+    // Only update provided fields
+    const update = {};
+    if (typeof location === 'string') update.location = location;
+    if (typeof socialMedia === 'string') update.socialMedia = socialMedia;
+    if (typeof website === 'string') update.website = website;
+    if (typeof bio === 'string') update.bio = bio;
+
+    if (Object.keys(update).length === 0) {
+      return res.status(400).json({
+        success: false,
+        message: 'No valid profile fields provided for update'
+      });
+    }
+
+    const user = await User.findByIdAndUpdate(
+      userId,
+      { $set: update },
+      { new: true, runValidators: true }
+    ).select('-password');
+
+    if (!user) {
+      return res.status(404).json({
+        success: false,
+        message: 'User not found'
+      });
+    }
+
+    res.json({
+      success: true,
+      message: 'Profile updated successfully',
+      data: {
+        location: user.location,
+        socialMedia: user.socialMedia,
+        website: user.website,
+        bio: user.bio
+      }
+    });
+  } catch (error) {
+    console.error('Update profile fields error:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Failed to update profile fields',
+      error: error.message
+    });
+  }
+};
+
+/**
+ * Get current authenticated user's profile
+ * @route GET /api/user/profile
+ * @access Private
+ */
+const getCurrentUserProfile = async (req, res) => {
+  try {
+    const userId = req.user.id;
+    const user = await User.findById(userId).select('-password');
+    if (!user) {
+      return res.status(404).json({
+        success: false,
+        message: 'User not found'
+      });
+    }
+    res.json({
+      success: true,
+      user
+    });
+  } catch (error) {
+    res.status(500).json({
+      success: false,
+      message: 'Failed to fetch user profile',
+      error: error.message
+    });
+  }
+};
+
 module.exports = {
-  updateUsername,
-  updatePassword,
-  deleteUser,
-  getAllUsers
+    updateUsername,
+    updatePassword,
+    deleteUser,
+    getAllUsers,
+    updateProfileFields,
+    getCurrentUserProfile
 };
