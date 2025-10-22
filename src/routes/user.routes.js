@@ -33,4 +33,24 @@ router.get(
   require('../controllers/user.controller').getAllUsers
 );
 
+/**
+ * GET /api/users/:id - Get user public profile by ID
+ * Public route (no auth)
+ */
+const User = require('../models/User.model');
+router.get('/:id', async (req, res) => {
+  try {
+    const user = await User.findById(req.params.id).select('-password');
+    if (!user) {
+      return res.status(404).json({ success: false, message: 'User not found' });
+    }
+    res.json({
+      success: true,
+      user
+    });
+  } catch (error) {
+    res.status(500).json({ success: false, message: 'Failed to fetch user', error: error.message });
+  }
+});
+
 module.exports = router;

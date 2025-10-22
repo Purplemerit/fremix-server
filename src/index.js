@@ -54,6 +54,7 @@ app.get('/', (req, res) => {
 app.use('/api/auth', require('./routes/auth.routes'));
 app.use('/api/v1/health', require('./routes/health.routes'));
 app.use('/api/user', require('./routes/user.routes'));
+app.use('/api/users', require('./routes/user.routes'));
 
 // Register component routes
 app.use('/api/components', require('./routes/component.routes'));
