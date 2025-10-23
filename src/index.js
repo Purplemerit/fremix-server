@@ -23,9 +23,13 @@ app.use(helmet()); // Security headers
 app.use(cors({
   origin: [
     process.env.CLIENT_URL || 'http://localhost:3000',
-    'http://localhost:8080'
+    'http://localhost:8080',
+    'https://framix-client.vercel.app'
   ],
-  credentials: true
+  credentials: true,
+  methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
+  allowedHeaders: ['Content-Type', 'Authorization'],
+  exposedHeaders: ['Set-Cookie']
 }));
 app.use(morgan('dev')); // Logging
 app.use(express.json()); // Parse JSON bodies
