@@ -31,12 +31,19 @@ const ComponentSchema = new Schema(
     // Likes: array of user ObjectIds
     likedBy: [{ type: Types.ObjectId, ref: 'User' }],
 
-    // Comments: array of { user, text, timestamp }
+    // Comments: array of { user, text, timestamp, replies }
     comments: [
       {
         user: { type: Types.ObjectId, ref: 'User', required: true },
         text: { type: String, required: true },
-        timestamp: { type: Date, default: Date.now }
+        timestamp: { type: Date, default: Date.now },
+        replies: [
+          {
+            user: { type: Types.ObjectId, ref: 'User', required: true },
+            text: { type: String, required: true },
+            timestamp: { type: Date, default: Date.now }
+          }
+        ]
       }
     ]
   },

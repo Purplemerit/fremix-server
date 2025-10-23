@@ -74,6 +74,9 @@ router.post('/:id/comments', requireAuth, componentController.addComment);
 // Get comments for a component
 router.get('/:id/comments', componentController.getComments);
 
+// Add a reply to a comment
+router.post('/:id/comments/:commentId/reply', requireAuth, componentController.addReply);
+
 // Get component by ID (must be after specific routes to avoid catching them)
 router.get('/:id', async (req, res) => {
   try {
