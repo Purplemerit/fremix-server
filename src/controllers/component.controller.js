@@ -57,7 +57,17 @@ exports.getComponentLikes = async (req, res) => {
     const component = await Component.findById(req.params.id).populate('likedBy', '_id name');
     if (!component) return res.status(404).json({ error: 'Component not found' });
 
-    res.json({ count: component.likedBy.length, users: component.likedBy });
+    // Check if current user has liked this component
+    let likedByMe = false;
+    if (req.user && req.user.id) {
+      likedByMe = component.likedBy.some(user => user._id.toString() === req.user.id);
+    }
+
+    res.json({
+      count: component.likedBy.length,
+      users: component.likedBy,
+      likedByMe: likedByMe
+    });
   } catch (err) {
     res.status(400).json({ error: err.message });
   }

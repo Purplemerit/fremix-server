@@ -96,8 +96,57 @@ const requireAdmin = (req, res, next) => {
 // Keep requireAuth as alias for backward compatibility
 const requireAuth = authenticate;
 
+/**
+ * Optional authentication middleware
+ * Attaches user to request if authenticated, but doesn't require it
+ */
+const optionalAuth = async (req, res, next) => {
+  try {
+    const sessionToken = req.cookies.session_token;
+
+    if (!sessionToken) {
+      // No token, continue without user
+      return next();
+    }
+
+    // Find session in database
+    const session = await req.db.collection('sessions').findOne({
+      token: sessionToken,
+      expiresAt: { $gt: new Date() }
+    });
+
+    if (!session) {
+      // Invalid session, continue without user
+      return next();
+    }
+
+    // Get user details
+    const user = await User.findById(session.userId);
+
+    if (!user || !user.isActive) {
+      // User not found or inactive, continue without user
+      return next();
+    }
+
+    // Attach user to request
+    req.user = {
+      id: user._id.toString(),
+      email: user.email,
+      name: user.name,
+      role: user.role
+    };
+
+    next();
+  } catch (error) {
+    console.error('Optional authentication error:', error);
+    // On error, continue without user
+    next();
+  }
+};
+
 module.exports = {
   authenticate,
   requireAuth,
-  requireAdmin
+  requireAdmin,
+  optionalAuth
 };

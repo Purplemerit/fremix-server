@@ -6,7 +6,7 @@ const multer = require('multer');
 const upload = multer({ storage: multer.memoryStorage() });
 const Component = require('../models/Component.model');
 const componentController = require('../controllers/component.controller');
-const { requireAuth } = require('../middleware/auth.middleware');
+const { requireAuth, optionalAuth } = require('../middleware/auth.middleware');
 
 // Create new component
 router.post('/', upload.single('preview'), async (req, res) => {
@@ -65,8 +65,9 @@ router.post('/:id/like', requireAuth, componentController.likeComponent);
 router.delete('/:id/like', requireAuth, componentController.unlikeComponent);
 
 // Get likes for a component (supports both /like and /likes for compatibility)
-router.get('/:id/like', componentController.getComponentLikes);
-router.get('/:id/likes', componentController.getComponentLikes);
+// Uses optionalAuth to provide likedByMe status when user is authenticated
+router.get('/:id/like', optionalAuth, componentController.getComponentLikes);
+router.get('/:id/likes', optionalAuth, componentController.getComponentLikes);
 
 // Add a comment
 router.post('/:id/comments', requireAuth, componentController.addComment);
