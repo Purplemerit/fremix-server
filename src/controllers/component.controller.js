@@ -76,6 +76,10 @@ exports.addComment = async (req, res) => {
 
     component.comments.push({ user: userId, text, timestamp: new Date() });
     await component.save();
+
+    // Populate user data before returning
+    await component.populate('comments.user', '_id name avatar');
+
     res.json({ success: true, comments: component.comments });
   } catch (err) {
     res.status(400).json({ error: err.message });
@@ -85,7 +89,7 @@ exports.addComment = async (req, res) => {
 // GET /api/components/:id/comments
 exports.getComments = async (req, res) => {
   try {
-    const component = await Component.findById(req.params.id).populate('comments.user', '_id name');
+    const component = await Component.findById(req.params.id).populate('comments.user', '_id name avatar');
     if (!component) return res.status(404).json({ error: 'Component not found' });
 
     res.json({ comments: component.comments });
