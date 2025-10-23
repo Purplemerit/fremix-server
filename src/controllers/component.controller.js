@@ -144,3 +144,34 @@ exports.addReply = async (req, res) => {
     res.status(400).json({ error: err.message });
   }
 };
+
+// DELETE /api/components/:id/comments/:commentId
+exports.deleteComment = async (req, res) => {
+  try {
+    const userId = req.user.id;
+    const { id, commentId } = req.params;
+
+    const component = await Component.findById(id);
+    if (!component) return res.status(404).json({ error: 'Component not found' });
+
+    const comment = component.comments.id(commentId);
+    if (!comment) return res.status(404).json({ error: 'Comment not found' });
+
+    // Check if the user is the comment author
+    if (comment.user.toString() !== userId) {
+      return res.status(403).json({ error: 'You can only delete your own comments' });
+    }
+
+    // Remove the comment (this also removes all replies automatically)
+    comment.deleteOne();
+    await component.save();
+
+    // Populate user data before returning
+    await component.populate('comments.user', '_id name avatar');
+    await component.populate('comments.replies.user', '_id name avatar');
+
+    res.json({ success: true, comments: component.comments });
+  } catch (err) {
+    res.status(400).json({ error: err.message });
+  }
+};

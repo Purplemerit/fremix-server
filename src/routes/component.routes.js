@@ -78,6 +78,9 @@ router.get('/:id/comments', componentController.getComments);
 // Add a reply to a comment
 router.post('/:id/comments/:commentId/reply', requireAuth, componentController.addReply);
 
+// Delete a comment (and its replies)
+router.delete('/:id/comments/:commentId', requireAuth, componentController.deleteComment);
+
 // Get component by ID (must be after specific routes to avoid catching them)
 router.get('/:id', async (req, res) => {
   try {
