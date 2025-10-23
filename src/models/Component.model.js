@@ -26,9 +26,19 @@ const ComponentSchema = new Schema(
 
     // Metadata
     views: { type: Number, default: 0 },
-    likes: { type: Number, default: 0 },
-    comments: { type: Number, default: 0 },
     bookmarks: { type: Number, default: 0 },
+
+    // Likes: array of user ObjectIds
+    likedBy: [{ type: Types.ObjectId, ref: 'User' }],
+
+    // Comments: array of { user, text, timestamp }
+    comments: [
+      {
+        user: { type: Types.ObjectId, ref: 'User', required: true },
+        text: { type: String, required: true },
+        timestamp: { type: Date, default: Date.now }
+      }
+    ]
   },
   {
     timestamps: { createdAt: 'createdAt', updatedAt: 'updatedAt' },

@@ -5,6 +5,8 @@ const router = express.Router();
 const multer = require('multer');
 const upload = multer({ storage: multer.memoryStorage() });
 const Component = require('../models/Component.model');
+const componentController = require('../controllers/component.controller');
+const { requireAuth } = require('../middleware/auth.middleware');
 
 // Create new component
 router.post('/', upload.single('preview'), async (req, res) => {
@@ -27,6 +29,8 @@ router.post('/', upload.single('preview'), async (req, res) => {
       code,
       preview,
       createdBy: req.user?._id || new mongoose.Types.ObjectId("000000000000000000000000"),
+      comments: [],
+      likedBy: []
     });
     res.status(201).json(component);
   } catch (err) {
@@ -40,13 +44,37 @@ router.get('/', async (req, res) => {
     const components = await Component.find()
       .populate('createdBy', 'name email avatar')
       .sort({ createdAt: -1 });
-    res.json(components);
+
+    // Add like/comment counts for each component
+    const result = components.map(c => ({
+      ...c.toObject(),
+      likeCount: c.likedBy ? c.likedBy.length : 0,
+      commentCount: c.comments ? c.comments.length : 0
+    }));
+
+    res.json(result);
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
 });
 
-// Get component by ID
+// Like a component
+router.post('/:id/like', requireAuth, componentController.likeComponent);
+
+// Unlike a component
+router.delete('/:id/like', requireAuth, componentController.unlikeComponent);
+
+// Get likes for a component (supports both /like and /likes for compatibility)
+router.get('/:id/like', componentController.getComponentLikes);
+router.get('/:id/likes', componentController.getComponentLikes);
+
+// Add a comment
+router.post('/:id/comments', requireAuth, componentController.addComment);
+
+// Get comments for a component
+router.get('/:id/comments', componentController.getComments);
+
+// Get component by ID (must be after specific routes to avoid catching them)
 router.get('/:id', async (req, res) => {
   try {
     const component = await Component.findById(req.params.id)
@@ -61,6 +89,10 @@ router.get('/:id', async (req, res) => {
 // Update component
 router.put('/:id', async (req, res) => {
   try {
+    // Prevent comments from being set to a non-array value
+    if ('comments' in req.body && !Array.isArray(req.body.comments)) {
+      delete req.body.comments;
+    }
     const component = await Component.findByIdAndUpdate(
       req.params.id,
       req.body,
@@ -74,7 +106,7 @@ router.put('/:id', async (req, res) => {
 });
 
 // Delete component
-const { requireAuth, requireAdmin } = require('../middleware/auth.middleware');
+const { requireAdmin } = require('../middleware/auth.middleware');
 
 router.delete(
   '/:id',

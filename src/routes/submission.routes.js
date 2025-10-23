@@ -233,7 +233,9 @@ router.post('/:id/approve', requireAuth, requireAdmin, async (req, res) => {
       cssCode: submission.cssCode,
       tailwindCode: submission.tailwindCode,
       createdBy: submission.createdBy._id,
-      creatorStatus: submission.creatorStatus
+      creatorStatus: submission.creatorStatus,
+      comments: [],
+      likedBy: []
     });
 
     // Update submission status
