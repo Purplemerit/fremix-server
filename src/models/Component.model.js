@@ -5,7 +5,7 @@ const { Schema, Types } = mongoose;
 
 const ComponentSchema = new Schema(
   {
-    title: { type: String, required: true },
+    title: { type: String, required: false },
     type: { type: String, required: true },
     language: { type: String, required: true },
     code: { type: String, required: true },

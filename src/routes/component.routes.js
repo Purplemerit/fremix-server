@@ -11,8 +11,8 @@ const { requireAuth, optionalAuth } = require('../middleware/auth.middleware');
 // Create new component
 router.post('/', upload.single('preview'), async (req, res) => {
   try {
-    const { title, type, language, code } = req.body;
-    if (!title || !type || !language || !code) {
+    const { type, language, code } = req.body;
+    if (!type || !language || !code) {
       return res.status(400).json({ error: "Missing required fields" });
     }
     // If preview file is uploaded, you can handle it here (e.g., save to disk/cloud)
@@ -23,7 +23,6 @@ router.post('/', upload.single('preview'), async (req, res) => {
     }
     const mongoose = require('mongoose');
     const component = await Component.create({
-      title,
       type,
       language,
       code,
