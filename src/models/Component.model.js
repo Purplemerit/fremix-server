@@ -8,12 +8,13 @@ const ComponentSchema = new Schema(
     title: { type: String, required: false },
     type: { type: String, required: true },
     language: { type: String, required: true },
-    code: { type: String, required: true },
+    code: { type: String, required: false }, // Legacy field, optional when separate fields are provided
 
     // Multi-code support for different technologies
     htmlCode: { type: String },
     cssCode: { type: String },
-    tailwindCode: { type: String },
+    react: { type: String },
+    tailwind: { type: String },
 
     preview: { type: String },
     createdBy: { type: Types.ObjectId, ref: 'User', required: true },

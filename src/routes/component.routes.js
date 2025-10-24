@@ -11,10 +11,18 @@ const { requireAuth, optionalAuth } = require('../middleware/auth.middleware');
 // Create new component
 router.post('/', upload.single('preview'), async (req, res) => {
   try {
-    const { type, language, code } = req.body;
-    if (!type || !language || !code) {
-      return res.status(400).json({ error: "Missing required fields" });
+    const { type, language, code, htmlCode, cssCode, react, tailwind } = req.body;
+    
+    // Validate: either legacy 'code' field OR at least one of the separate fields must be present
+    if (!type || !language) {
+      return res.status(400).json({ error: "Missing required fields: type and language" });
     }
+    
+    const hasSeparateFields = htmlCode || cssCode || react || tailwind;
+    if (!code && !hasSeparateFields) {
+      return res.status(400).json({ error: "Missing required fields: provide either 'code' or at least one of 'htmlCode', 'cssCode', 'react', 'tailwind'" });
+    }
+    
     // If preview file is uploaded, you can handle it here (e.g., save to disk/cloud)
     // For now, just store the buffer or originalname if present
     let preview = req.body.previewUrl || "";
@@ -22,15 +30,29 @@ router.post('/', upload.single('preview'), async (req, res) => {
       preview = req.file.originalname; // Or save the file and store the path/URL
     }
     const mongoose = require('mongoose');
-    const component = await Component.create({
+    
+    // Build component data - support both legacy and new format
+    const componentData = {
       type,
       language,
-      code,
       preview,
       createdBy: req.user?._id || new mongoose.Types.ObjectId("000000000000000000000000"),
       comments: [],
       likedBy: []
-    });
+    };
+    
+    // Add code field if present (legacy format)
+    if (code) {
+      componentData.code = code;
+    }
+    
+    // Add separate fields if present (new format)
+    if (htmlCode) componentData.htmlCode = htmlCode;
+    if (cssCode) componentData.cssCode = cssCode;
+    if (react) componentData.react = react;
+    if (tailwind) componentData.tailwind = tailwind;
+    
+    const component = await Component.create(componentData);
     res.status(201).json(component);
   } catch (err) {
     res.status(400).json({ error: err.message });
