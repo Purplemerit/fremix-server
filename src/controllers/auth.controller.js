@@ -6,14 +6,23 @@ const crypto = require('crypto');
 const getCookieOptions = () => {
   const options = {
     httpOnly: true,
-    secure: true,
-    sameSite: 'none',
+    secure: process.env.NODE_ENV === 'production',
+    sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'lax',
     maxAge: 2 * 60 * 60 * 1000, // 2 hours
     path: '/'
   };
 
-  // Only set domain in development for localhost
-  if (process.env.NODE_ENV !== 'production') {
+  // Set domain for cookie sharing across subdomains
+  if (process.env.NODE_ENV === 'production') {
+    // In production, set domain if COOKIE_DOMAIN is specified
+    // For cross-domain cookies (e.g., api.example.com and app.example.com)
+    // set COOKIE_DOMAIN to .example.com
+    if (process.env.COOKIE_DOMAIN) {
+      options.domain = process.env.COOKIE_DOMAIN;
+    }
+    // Otherwise, don't set domain - cookie will be limited to the exact host
+  } else {
+    // Development: set to localhost
     options.domain = 'localhost';
   }
 

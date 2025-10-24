@@ -18,18 +18,50 @@ const app = express();
 // Connect to MongoDB
 connectDB();
 
+// Helper function to get allowed origins
+const getAllowedOrigins = () => {
+  if (process.env.NODE_ENV === 'production') {
+    // Support multiple origins in production (comma-separated)
+    // Example: https://app.example.com,https://admin.example.com
+    if (process.env.CLIENT_URL) {
+      return process.env.CLIENT_URL.split(',').map(url => url.trim());
+    }
+    return [];
+  }
+  // Development mode - allow local development servers
+  return [
+    process.env.CLIENT_URL || 'http://localhost:8080',
+    'http://localhost:3000',
+    'http://localhost:5173',
+    'http://localhost:5174'
+  ];
+};
+
 // Middleware
 app.use(helmet()); // Security headers
 app.use(cors({
-  origin: process.env.NODE_ENV === 'production'
-    ? process.env.CLIENT_URL
-    : [
-        process.env.CLIENT_URL ||'http://localhost:8080',
-      ],
+  origin: (origin, callback) => {
+    const allowedOrigins = getAllowedOrigins();
+
+    // Allow requests with no origin (like mobile apps, Postman, curl)
+    if (!origin) {
+      return callback(null, true);
+    }
+
+    if (allowedOrigins.indexOf(origin) !== -1 || process.env.NODE_ENV !== 'production') {
+      callback(null, true);
+    } else {
+      console.warn(`CORS blocked origin: ${origin}`);
+      callback(new Error('Not allowed by CORS'));
+    }
+  },
   credentials: true,
-  methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
-  allowedHeaders: ['Content-Type', 'Authorization'],
-  exposedHeaders: ['Set-Cookie']
+  methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS', 'PATCH'],
+  allowedHeaders: ['Content-Type', 'Authorization', 'Accept', 'X-Requested-With'],
+  exposedHeaders: ['Set-Cookie', 'Content-Type'],
+  maxAge: 86400, // 24 hours
+  preflightContinue: false,
+  optionsSuccessStatus: 204
 }));
 app.use(morgan('dev')); // Logging
 app.use(express.json()); // Parse JSON bodies
