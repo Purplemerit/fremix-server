@@ -57,7 +57,7 @@ const register = async (req, res) => {
       httpOnly: true,
       secure: true,
       sameSite: 'none',
-      domain: 'localhost',
+      domain: process.env.NODE_ENV === 'production' ? '.vercel.app' : 'localhost',
       maxAge: 2 * 60 * 60 * 1000, // 2 hours
       path: '/'
     });
@@ -142,7 +142,7 @@ const login = async (req, res) => {
       httpOnly: true,
       secure: true,
       sameSite: 'none',
-      domain: 'localhost',
+      domain: process.env.NODE_ENV === 'production' ? '.vercel.app' : 'localhost',
       maxAge: 2 * 60 * 60 * 1000, // 2 hours
       path: '/'
     });
@@ -185,7 +185,7 @@ const logout = async (req, res) => {
       httpOnly: true,
       secure: true,
       sameSite: 'none',
-      domain: 'localhost',
+      domain: process.env.NODE_ENV === 'production' ? '.vercel.app' : 'localhost',
       path: '/'
     });
 
@@ -231,7 +231,7 @@ const getSession = async (req, res) => {
         httpOnly: true,
         secure: true,
         sameSite: 'none',
-        domain: 'localhost',
+        domain: process.env.NODE_ENV === 'production' ? '.vercel.app' : 'localhost',
         path: '/'
       });
 
@@ -251,7 +251,7 @@ const getSession = async (req, res) => {
         httpOnly: true,
         secure: true,
         sameSite: 'none',
-        domain: 'localhost',
+        domain: process.env.NODE_ENV === 'production' ? '.vercel.app' : 'localhost',
         path: '/'
       });
 
