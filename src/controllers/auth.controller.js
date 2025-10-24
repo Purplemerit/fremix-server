@@ -2,6 +2,24 @@ const User = require('../models/User.model');
 const bcrypt = require('bcryptjs');
 const crypto = require('crypto');
 
+// Helper function to get cookie options
+const getCookieOptions = () => {
+  const options = {
+    httpOnly: true,
+    secure: true,
+    sameSite: 'none',
+    maxAge: 2 * 60 * 60 * 1000, // 2 hours
+    path: '/'
+  };
+
+  // Only set domain in development for localhost
+  if (process.env.NODE_ENV !== 'production') {
+    options.domain = 'localhost';
+  }
+
+  return options;
+};
+
 /**
  * Register a new user
  * @route POST /api/auth/register
@@ -52,15 +70,7 @@ const register = async (req, res) => {
     });
 
     // Set session cookie
-    // Always set cookie for cross-origin: SameSite=None, Secure=true, httpOnly, domain=localhost
-    res.cookie('session_token', sessionToken, {
-      httpOnly: true,
-      secure: true,
-      sameSite: 'none',
-      domain: process.env.NODE_ENV === 'production' ? '.vercel.app' : 'localhost',
-      maxAge: 2 * 60 * 60 * 1000, // 2 hours
-      path: '/'
-    });
+    res.cookie('session_token', sessionToken, getCookieOptions());
 
     res.status(201).json({
       success: true,
@@ -137,15 +147,7 @@ const login = async (req, res) => {
     });
 
     // Set session cookie
-    // Always set cookie for cross-origin: SameSite=None, Secure=true, httpOnly, domain=localhost
-    res.cookie('session_token', sessionToken, {
-      httpOnly: true,
-      secure: true,
-      sameSite: 'none',
-      domain: process.env.NODE_ENV === 'production' ? '.vercel.app' : 'localhost',
-      maxAge: 2 * 60 * 60 * 1000, // 2 hours
-      path: '/'
-    });
+    res.cookie('session_token', sessionToken, getCookieOptions());
 
     res.json({
       success: true,
@@ -181,13 +183,7 @@ const logout = async (req, res) => {
     }
 
     // Clear cookie
-    res.clearCookie('session_token', {
-      httpOnly: true,
-      secure: true,
-      sameSite: 'none',
-      domain: process.env.NODE_ENV === 'production' ? '.vercel.app' : 'localhost',
-      path: '/'
-    });
+    res.clearCookie('session_token', getCookieOptions());
 
     res.json({
       success: true,
@@ -227,13 +223,7 @@ const getSession = async (req, res) => {
 
     if (!session) {
       // Session expired or invalid
-      res.clearCookie('session_token', {
-        httpOnly: true,
-        secure: true,
-        sameSite: 'none',
-        domain: process.env.NODE_ENV === 'production' ? '.vercel.app' : 'localhost',
-        path: '/'
-      });
+      res.clearCookie('session_token', getCookieOptions());
 
       return res.json({
         success: true,
@@ -247,13 +237,7 @@ const getSession = async (req, res) => {
     if (!user || !user.isActive) {
       // User not found or deactivated
       await req.db.collection('sessions').deleteOne({ token: sessionToken });
-      res.clearCookie('session_token', {
-        httpOnly: true,
-        secure: true,
-        sameSite: 'none',
-        domain: process.env.NODE_ENV === 'production' ? '.vercel.app' : 'localhost',
-        path: '/'
-      });
+      res.clearCookie('session_token', getCookieOptions());
 
       return res.json({
         success: true,

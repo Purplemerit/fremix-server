@@ -9,6 +9,24 @@ const {
   getSession
 } = require('../controllers/auth.controller');
 
+// Helper function to get cookie options
+const getCookieOptions = () => {
+  const options = {
+    httpOnly: true,
+    secure: true,
+    sameSite: 'none',
+    maxAge: 2 * 60 * 60 * 1000, // 2 hours
+    path: '/'
+  };
+
+  // Only set domain in development for localhost
+  if (process.env.NODE_ENV !== 'production') {
+    options.domain = 'localhost';
+  }
+
+  return options;
+};
+
 // Public routes
 router.post('/register', register);
 router.post('/login', login);
@@ -43,14 +61,7 @@ router.get('/google/callback',
       });
 
       // Set session cookie
-      const isProduction = process.env.NODE_ENV === 'production';
-      res.cookie('session_token', sessionToken, {
-        httpOnly: true,
-        secure: isProduction,
-        sameSite: isProduction ? 'none' : 'lax',
-        maxAge: 2 * 60 * 60 * 1000, // 2 hours
-        path: '/'
-      });
+      res.cookie('session_token', sessionToken, getCookieOptions());
 
       // Redirect to client
       res.redirect(`${process.env.CLIENT_URL}/components`);
@@ -89,14 +100,7 @@ router.get('/github/callback',
       });
 
       // Set session cookie
-      const isProduction = process.env.NODE_ENV === 'production';
-      res.cookie('session_token', sessionToken, {
-        httpOnly: true,
-        secure: isProduction,
-        sameSite: isProduction ? 'none' : 'lax',
-        maxAge: 2 * 60 * 60 * 1000, // 2 hours
-        path: '/'
-      });
+      res.cookie('session_token', sessionToken, getCookieOptions());
 
       // Redirect to client
       res.redirect(`${process.env.CLIENT_URL}/components`);

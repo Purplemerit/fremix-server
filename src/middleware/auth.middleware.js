@@ -1,5 +1,23 @@
 const User = require('../models/User.model');
 
+// Helper function to get cookie options
+const getCookieOptions = () => {
+  const options = {
+    httpOnly: true,
+    secure: true,
+    sameSite: 'none',
+    maxAge: 2 * 60 * 60 * 1000, // 2 hours
+    path: '/'
+  };
+
+  // Only set domain in development for localhost
+  if (process.env.NODE_ENV !== 'production') {
+    options.domain = 'localhost';
+  }
+
+  return options;
+};
+
 /**
  * Middleware to verify authentication
  * Checks if user has valid session cookie
@@ -22,12 +40,7 @@ const authenticate = async (req, res, next) => {
     });
 
     if (!session) {
-      res.clearCookie('session_token', {
-        httpOnly: true,
-        secure: process.env.NODE_ENV === 'production',
-        sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'lax',
-        path: '/'
-      });
+      res.clearCookie('session_token', getCookieOptions());
 
       return res.status(401).json({
         success: false,
@@ -40,12 +53,7 @@ const authenticate = async (req, res, next) => {
 
     if (!user || !user.isActive) {
       await req.db.collection('sessions').deleteOne({ token: sessionToken });
-      res.clearCookie('session_token', {
-        httpOnly: true,
-        secure: process.env.NODE_ENV === 'production',
-        sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'lax',
-        path: '/'
-      });
+      res.clearCookie('session_token', getCookieOptions());
 
       return res.status(401).json({
         success: false,
