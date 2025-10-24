@@ -1,9 +1,37 @@
 const express = require('express');
 const router = express.Router();
-const { updateUsername, updatePassword, updateProfileFields } = require('../controllers/user.controller');
-const { requireAuth } = require('../middleware/auth.middleware');
+const { updateUsername, updatePassword, updateProfileFields, getCurrentUserProfile, deleteUser, getAllUsers } = require('../controllers/user.controller');
+const { requireAuth, requireAdmin } = require('../middleware/auth.middleware');
+const User = require('../models/User.model');
 
-// Apply authentication middleware to all routes
+/**
+ * PUBLIC ROUTES (no auth required)
+ * These must be defined BEFORE router.use(requireAuth)
+ */
+
+/**
+ * GET /api/users/:id - Get user public profile by ID
+ * Public route (no auth)
+ */
+router.get('/:id', async (req, res) => {
+  try {
+    const user = await User.findById(req.params.id).select('-password');
+    if (!user) {
+      return res.status(404).json({ success: false, message: 'User not found' });
+    }
+    res.json({
+      success: true,
+      user
+    });
+  } catch (error) {
+    res.status(500).json({ success: false, message: 'Failed to fetch user', error: error.message });
+  }
+});
+
+/**
+ * PROTECTED ROUTES (auth required)
+ * Apply authentication middleware to all routes below
+ */
 router.use(requireAuth);
 
 // PATCH /api/user/username - Update username
@@ -19,48 +47,17 @@ router.patch('/password', updatePassword);
 router.patch('/profile', updateProfileFields);
 
 // GET /api/user/profile - Get current authenticated user's profile
-const { getCurrentUserProfile } = require('../controllers/user.controller');
 router.get('/profile', getCurrentUserProfile);
-
-/**
- * DELETE /api/users/:id - Delete user account
- * Secured with authentication middleware
- */
-router.delete(
-  '/:id',
-  require('../middleware/auth.middleware').requireAuth,
-  require('../middleware/auth.middleware').requireAdmin,
-  require('../controllers/user.controller').deleteUser
-);
 
 /**
  * GET /api/users - Get all users (admin only)
  */
-router.get(
-  '/',
-  require('../middleware/auth.middleware').requireAuth,
-  require('../middleware/auth.middleware').requireAdmin,
-  require('../controllers/user.controller').getAllUsers
-);
+router.get('/', requireAdmin, getAllUsers);
 
 /**
- * GET /api/users/:id - Get user public profile by ID
- * Public route (no auth)
+ * DELETE /api/users/:id - Delete user account
+ * Secured with authentication and admin middleware
  */
-const User = require('../models/User.model');
-router.get('/:id', async (req, res) => {
-  try {
-    const user = await User.findById(req.params.id).select('-password');
-    if (!user) {
-      return res.status(404).json({ success: false, message: 'User not found' });
-    }
-    res.json({
-      success: true,
-      user
-    });
-  } catch (error) {
-    res.status(500).json({ success: false, message: 'Failed to fetch user', error: error.message });
-  }
-});
+router.delete('/:id', requireAdmin, deleteUser);
 
 module.exports = router;

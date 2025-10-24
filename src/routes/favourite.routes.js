@@ -29,7 +29,13 @@ router.post('/', requireAuth, async (req, res, next) => {
 router.get('/', requireAuth, async (req, res, next) => {
   try {
     const favourites = await Favourite.find({ user: req.user.id })
-      .populate('component')
+      .populate({
+        path: 'component',
+        populate: {
+          path: 'createdBy',
+          select: 'name username'
+        }
+      })
       .sort({ createdAt: -1 });
     res.json(favourites);
   } catch (err) {
