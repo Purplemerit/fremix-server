@@ -59,10 +59,18 @@ router.post('/', upload.single('preview'), async (req, res) => {
   }
 });
 
-// List all components
+// List all components (supports ?createdBy=userId filter)
 router.get('/', async (req, res) => {
   try {
-    const components = await Component.find()
+    // Build query filter
+    const filter = {};
+    
+    // Support filtering by createdBy userId
+    if (req.query.createdBy) {
+      filter.createdBy = req.query.createdBy;
+    }
+
+    const components = await Component.find(filter)
       .populate('createdBy', 'name email avatar')
       .sort({ createdAt: -1 });
 

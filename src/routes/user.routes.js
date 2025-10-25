@@ -1,63 +1,62 @@
 const express = require('express');
 const router = express.Router();
-const { updateUsername, updatePassword, updateProfileFields, getCurrentUserProfile, deleteUser, getAllUsers } = require('../controllers/user.controller');
+const {
+  updateUsername,
+  updatePassword,
+  updateProfileFields,
+  getCurrentUserProfile,
+  deleteUser,
+  getAllUsers,
+  getUserById
+} = require('../controllers/user.controller');
 const { requireAuth, requireAdmin } = require('../middleware/auth.middleware');
-const User = require('../models/User.model');
+
+/**
+ * PUBLIC ROUTES (no auth required)
+ * These must be defined BEFORE protected routes
+ */
+
+/**
+ * GET /api/users/:id - Get user public profile by ID
+ * Public route - allows viewing user profiles without authentication
+ */
+router.get('/:id', getUserById);
 
 /**
  * PROTECTED ROUTES (auth required)
- * Apply authentication middleware to all routes below
+ * These routes require authentication
  */
-router.use(requireAuth);
 
 // GET /api/user/profile - Get current authenticated user's profile
-router.get('/profile', getCurrentUserProfile);
+router.get('/profile', requireAuth, getCurrentUserProfile);
 
 /**
  * PATCH /api/user/profile - Update profile fields (location, socialMedia, website, bio)
  * Requires authentication
  */
-router.patch('/profile', updateProfileFields);
+router.patch('/profile', requireAuth, updateProfileFields);
 
 // PATCH /api/user/username - Update username
-router.patch('/username', updateUsername);
+router.patch('/username', requireAuth, updateUsername);
 
 // PATCH /api/user/password - Update password
-router.patch('/password', updatePassword);
+router.patch('/password', requireAuth, updatePassword);
+
+/**
+ * ADMIN ROUTES
+ */
 
 /**
  * GET /api/users - Get all users (admin only)
+ * Note: This route is registered at /api/user/ but conflicts with /:id
+ * Access via the specific /api/users mount point in index.js
  */
-router.get('/', requireAdmin, getAllUsers);
-
-/**
- * PUBLIC ROUTES (no auth required)
- * Parameterized routes must be defined AFTER specific routes to avoid conflicts
- */
-
-/**
- * GET /api/users/:id - Get user public profile by ID
- * Public route (no auth) - placed after specific routes to avoid matching conflicts
- */
-router.get('/:id', async (req, res) => {
-  try {
-    const user = await User.findById(req.params.id).select('-password');
-    if (!user) {
-      return res.status(404).json({ success: false, message: 'User not found' });
-    }
-    res.json({
-      success: true,
-      user
-    });
-  } catch (error) {
-    res.status(500).json({ success: false, message: 'Failed to fetch user', error: error.message });
-  }
-});
+router.get('/', requireAuth, requireAdmin, getAllUsers);
 
 /**
  * DELETE /api/users/:id - Delete user account
  * Secured with authentication and admin middleware
  */
-router.delete('/:id', requireAdmin, deleteUser);
+router.delete('/:id', requireAuth, requireAdmin, deleteUser);
 
 module.exports = router;

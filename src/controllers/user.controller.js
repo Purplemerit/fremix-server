@@ -288,11 +288,56 @@ const getCurrentUserProfile = async (req, res) => {
   }
 };
 
+/**
+ * Get user public profile by ID
+ * @route GET /api/users/:userId
+ * @access Public
+ */
+const getUserById = async (req, res) => {
+  try {
+    const userId = req.params.id;
+    
+    // Find user and exclude sensitive fields
+    const user = await User.findById(userId).select('-password -email');
+    
+    if (!user) {
+      return res.status(404).json({
+        success: false,
+        message: 'User not found'
+      });
+    }
+
+    // Return only public profile information
+    res.json({
+      success: true,
+      user: {
+        _id: user._id,
+        name: user.name,
+        avatar: user.avatar,
+        bio: user.bio,
+        location: user.location,
+        website: user.website,
+        socialMedia: user.socialMedia,
+        role: user.role,
+        createdAt: user.createdAt
+      }
+    });
+  } catch (error) {
+    console.error('Get user by ID error:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Failed to fetch user profile',
+      error: error.message
+    });
+  }
+};
+
 module.exports = {
     updateUsername,
     updatePassword,
     deleteUser,
     getAllUsers,
     updateProfileFields,
-    getCurrentUserProfile
+    getCurrentUserProfile,
+    getUserById
 };
