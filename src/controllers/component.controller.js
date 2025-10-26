@@ -175,3 +175,22 @@ exports.deleteComment = async (req, res) => {
     res.status(400).json({ error: err.message });
   }
 };
+
+// POST /api/components/:id/view
+exports.trackView = async (req, res) => {
+  try {
+    const component = await Component.findByIdAndUpdate(
+      req.params.id,
+      { $inc: { views: 1 } },
+      { new: true, select: 'views' }
+    );
+    
+    if (!component) {
+      return res.status(404).json({ error: 'Component not found' });
+    }
+    
+    res.json({ success: true, views: component.views });
+  } catch (err) {
+    res.status(400).json({ error: err.message });
+  }
+};

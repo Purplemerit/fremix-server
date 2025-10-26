@@ -98,6 +98,9 @@ router.delete('/:id/like', requireAuth, componentController.unlikeComponent);
 router.get('/:id/like', optionalAuth, componentController.getComponentLikes);
 router.get('/:id/likes', optionalAuth, componentController.getComponentLikes);
 
+// Track component view (public endpoint)
+router.post('/:id/view', componentController.trackView);
+
 // Add a comment
 router.post('/:id/comments', requireAuth, componentController.addComment);
 
