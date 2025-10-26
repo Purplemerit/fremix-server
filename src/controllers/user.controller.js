@@ -332,6 +332,137 @@ const getUserById = async (req, res) => {
   }
 };
 
+/**
+ * Get user statistics (posts, favorites, views)
+ * @route GET /api/user/stats
+ * @access Private
+ */
+const getUserStats = async (req, res) => {
+  try {
+    const userId = req.user.id;
+
+    // Count total posts created by user
+    const totalPosts = await Component.countDocuments({ createdBy: userId });
+
+    // Get all components created by user to calculate favorites and views
+    const userComponents = await Component.find({ createdBy: userId }).select('_id views');
+
+    // Calculate total views across all user's components
+    const totalViews = userComponents.reduce((sum, component) => sum + (component.views || 0), 0);
+
+    // Count total favorites received on user's posts
+    let totalFavorites = 0;
+    if (userComponents.length > 0) {
+      const componentIds = userComponents.map(comp => comp._id);
+      totalFavorites = await Favourite.countDocuments({
+        component: { $in: componentIds }
+      });
+    }
+
+    res.json({
+      success: true,
+      stats: {
+        totalPosts,
+        totalFavorites,
+        totalViews
+      }
+    });
+  } catch (error) {
+    console.error('Get user stats error:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Failed to fetch user statistics',
+      error: error.message
+    });
+  }
+};
+
+/**
+ * Get user statistics with time-series data for favorites over the last 30 days
+ * @route GET /api/user/stats/chart
+ * @access Private
+ */
+const getUserStatsChart = async (req, res) => {
+  try {
+    const userId = req.user.id;
+
+    // Helper function to format date in local timezone (YYYY-MM-DD)
+    const formatLocalDate = (date) => {
+      const year = date.getFullYear();
+      const month = String(date.getMonth() + 1).padStart(2, '0');
+      const day = String(date.getDate()).padStart(2, '0');
+      return `${year}-${month}-${day}`;
+    };
+
+    // Get user's components
+    const userComponents = await Component.find({ createdBy: userId }).select('_id');
+    
+    if (userComponents.length === 0) {
+      // Return empty data if user has no components
+      return res.json({
+        success: true,
+        data: Array.from({ length: 30 }, (_, i) => {
+          const date = new Date();
+          date.setDate(date.getDate() - (29 - i));
+          return {
+            date: formatLocalDate(date),
+            count: 0
+          };
+        })
+      });
+    }
+
+    const componentIds = userComponents.map(comp => comp._id);
+
+    // Get all favorites for user's components
+    const favourites = await Favourite.find({
+      component: { $in: componentIds }
+    }).select('createdAt').lean();
+
+    // Create a map of dates to counts for the last 30 days
+    const dateMap = new Map();
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+
+    // Initialize all dates with 0
+    for (let i = 0; i < 30; i++) {
+      const date = new Date(today);
+      date.setDate(date.getDate() - (29 - i));
+      const dateStr = formatLocalDate(date);
+      dateMap.set(dateStr, 0);
+    }
+
+    // Count favorites by date
+    favourites.forEach(fav => {
+      const favDate = new Date(fav.createdAt);
+      favDate.setHours(0, 0, 0, 0);
+      const dateStr = formatLocalDate(favDate);
+      
+      if (dateMap.has(dateStr)) {
+        dateMap.set(dateStr, dateMap.get(dateStr) + 1);
+      }
+    });
+
+    // Convert map to array
+    const chartData = Array.from(dateMap.entries()).map(([date, count]) => ({
+      date,
+      count
+    }));
+
+    res.json({
+      success: true,
+      data: chartData
+    });
+  } catch (error) {
+    console.error('Get user stats chart error:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Failed to fetch user statistics chart',
+      error: error.message
+    });
+  }
+};
+
 module.exports = {
     updateUsername,
     updatePassword,
@@ -339,5 +470,7 @@ module.exports = {
     getAllUsers,
     updateProfileFields,
     getCurrentUserProfile,
-    getUserById
+    getUserById,
+    getUserStats,
+    getUserStatsChart
 };

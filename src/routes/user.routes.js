@@ -7,28 +7,37 @@ const {
   getCurrentUserProfile,
   deleteUser,
   getAllUsers,
-  getUserById
+  getUserById,
+  getUserStats,
+  getUserStatsChart
 } = require('../controllers/user.controller');
 const { requireAuth, requireAdmin } = require('../middleware/auth.middleware');
 
 /**
+ * PROTECTED ROUTES (auth required)
+ * These specific routes MUST be defined BEFORE the parameterized /:id route
+ * to avoid route conflicts where "profile" or "stats" would be treated as IDs
+ */
+
+// GET /api/user/profile - Get current authenticated user's profile
+router.get('/profile', requireAuth, getCurrentUserProfile);
+
+// GET /api/user/stats - Get current authenticated user's statistics
+router.get('/stats', requireAuth, getUserStats);
+
+// GET /api/user/stats/chart - Get current authenticated user's statistics chart data
+router.get('/stats/chart', requireAuth, getUserStatsChart);
+
+/**
  * PUBLIC ROUTES (no auth required)
- * These must be defined BEFORE protected routes
  */
 
 /**
  * GET /api/users/:id - Get user public profile by ID
  * Public route - allows viewing user profiles without authentication
+ * IMPORTANT: This must come AFTER specific routes like /profile and /stats
  */
 router.get('/:id', getUserById);
-
-/**
- * PROTECTED ROUTES (auth required)
- * These routes require authentication
- */
-
-// GET /api/user/profile - Get current authenticated user's profile
-router.get('/profile', requireAuth, getCurrentUserProfile);
 
 /**
  * PATCH /api/user/profile - Update profile fields (location, socialMedia, website, bio)
