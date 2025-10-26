@@ -340,26 +340,15 @@ const getUserById = async (req, res) => {
 const getUserStats = async (req, res) => {
   try {
     const userId = req.user.id;
-    
-    // DEBUG: Log user ID and its type
-    console.log('[DEBUG getUserStats] User ID:', userId, 'Type:', typeof userId);
 
     // Count total posts created by user
     const totalPosts = await Component.countDocuments({ createdBy: userId });
-    console.log('[DEBUG getUserStats] Total posts found:', totalPosts);
 
     // Get all components created by user to calculate favorites and views
     const userComponents = await Component.find({ createdBy: userId }).select('_id views');
-    console.log('[DEBUG getUserStats] User components found:', userComponents.length);
-    console.log('[DEBUG getUserStats] Components data:', JSON.stringify(userComponents, null, 2));
 
     // Calculate total views across all user's components
-    const totalViews = userComponents.reduce((sum, component) => {
-      const views = component.views || 0;
-      console.log(`[DEBUG getUserStats] Component ${component._id}: views=${views}, sum=${sum + views}`);
-      return sum + views;
-    }, 0);
-    console.log('[DEBUG getUserStats] Final totalViews:', totalViews);
+    const totalViews = userComponents.reduce((sum, component) => sum + (component.views || 0), 0);
 
     // Count total favorites received on user's posts
     let totalFavorites = 0;
@@ -369,13 +358,6 @@ const getUserStats = async (req, res) => {
         component: { $in: componentIds }
       });
     }
-
-    // DEBUG: Log final response
-    console.log('[DEBUG getUserStats] Response:', {
-      totalPosts,
-      totalFavorites,
-      totalViews
-    });
 
     res.json({
       success: true,
