@@ -33,7 +33,7 @@ router.get('/', requireAuth, async (req, res, next) => {
         path: 'component',
         populate: {
           path: 'createdBy',
-          select: 'name username'
+          select: 'name username profilePicture avatar'
         }
       })
       .sort({ createdAt: -1 });
