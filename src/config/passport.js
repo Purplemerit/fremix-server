@@ -28,7 +28,7 @@ passport.use('google',
     {
       clientID: process.env.GOOGLE_CLIENT_ID || 'dummy',
       clientSecret: process.env.GOOGLE_CLIENT_SECRET || 'dummy',
-      callbackURL: `${process.env.BETTER_AUTH_URL}/api/auth/google/callback`,
+      callbackURL: process.env.GOOGLE_CALLBACK_URL,
       scope: ['profile', 'email']
     },
     async (accessToken, refreshToken, profile, done) => {
@@ -81,7 +81,7 @@ passport.use('github',
     {
       clientID: process.env.GITHUB_CLIENT_ID || 'dummy',
       clientSecret: process.env.GITHUB_CLIENT_SECRET || 'dummy',
-      callbackURL: `${process.env.BETTER_AUTH_URL}/api/auth/github/callback`,
+      callbackURL: process.env.GITHUB_CALLBACK_URL,
       scope: ['user:email']
     },
     async (accessToken, refreshToken, profile, done) => {
