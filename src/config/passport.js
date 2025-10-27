@@ -45,8 +45,6 @@ passport.use('google',
           user.providerId = profile.id;
           user.avatar = profile.photos?.[0]?.value || user.avatar;
           await user.save();
-          console.log("=== [passport.js] Returning user after Google login ===", user);
-          console.log("=== [passport.js] user.avatar after Google login ===", user.avatar);
           return done(null, user);
         }
 
@@ -58,9 +56,6 @@ passport.use('google',
           providerId: profile.id,
           avatar: profile.photos?.[0]?.value || null
         });
-
-        console.log("=== [passport.js] Created new user from Google login ===", user);
-        console.log("=== [passport.js] user.avatar after Google login ===", user.avatar);
         done(null, user);
       } catch (error) {
         console.error('Google OAuth error:', error);
@@ -69,12 +64,6 @@ passport.use('google',
     }
   )
 );
-console.log('Google OAuth Strategy configured');
-
-// GitHub OAuth Strategy
-console.log('Configuring GitHub OAuth Strategy...');
-console.log('GitHub Client ID:', process.env.GITHUB_CLIENT_ID ? 'Set' : 'Not set');
-console.log('GitHub Client Secret:', process.env.GITHUB_CLIENT_SECRET ? 'Set' : 'Not set');
 
 passport.use('github',
   new GitHubStrategy(
@@ -123,6 +112,5 @@ passport.use('github',
     }
   )
 );
-console.log('GitHub OAuth Strategy configured');
 
 module.exports = passport;
