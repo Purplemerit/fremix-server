@@ -18,10 +18,6 @@ passport.deserializeUser(async (id, done) => {
   }
 });
 
-// Google OAuth Strategy
-console.log('Configuring Google OAuth Strategy...');
-console.log('Google Client ID:', process.env.GOOGLE_CLIENT_ID ? 'Set' : 'Not set');
-console.log('Google Client Secret:', process.env.GOOGLE_CLIENT_SECRET ? 'Set' : 'Not set');
 
 passport.use('google',
   new GoogleStrategy(
@@ -32,6 +28,8 @@ passport.use('google',
       scope: ['profile', 'email']
     },
     async (accessToken, refreshToken, profile, done) => {
+      console.log("=== [passport.js] Google profile ===", JSON.stringify(profile, null, 2));
+      console.log("=== [passport.js] Google profile.photos ===", JSON.stringify(profile.photos, null, 2));
       try {
         // Check if user already exists
         let user = await User.findOne({
@@ -42,13 +40,13 @@ passport.use('google',
         });
 
         if (user) {
-          // Update user if found with email but not linked to Google
-          if (!user.providerId) {
-            user.provider = 'google';
-            user.providerId = profile.id;
-            user.avatar = profile.photos?.[0]?.value || user.avatar;
-            await user.save();
-          }
+          // Always update provider, providerId, and avatar to current Google login
+          user.provider = 'google';
+          user.providerId = profile.id;
+          user.avatar = profile.photos?.[0]?.value || user.avatar;
+          await user.save();
+          console.log("=== [passport.js] Returning user after Google login ===", user);
+          console.log("=== [passport.js] user.avatar after Google login ===", user.avatar);
           return done(null, user);
         }
 
@@ -61,6 +59,8 @@ passport.use('google',
           avatar: profile.photos?.[0]?.value || null
         });
 
+        console.log("=== [passport.js] Created new user from Google login ===", user);
+        console.log("=== [passport.js] user.avatar after Google login ===", user.avatar);
         done(null, user);
       } catch (error) {
         console.error('Google OAuth error:', error);
@@ -98,13 +98,11 @@ passport.use('github',
         });
 
         if (user) {
-          // Update user if found with email but not linked to GitHub
-          if (!user.providerId) {
-            user.provider = 'github';
-            user.providerId = profile.id;
-            user.avatar = profile.photos?.[0]?.value || user.avatar;
-            await user.save();
-          }
+          // Always update provider, providerId, and avatar to current GitHub login
+          user.provider = 'github';
+          user.providerId = profile.id;
+          user.avatar = profile.photos?.[0]?.value || user.avatar;
+          await user.save();
           return done(null, user);
         }
 

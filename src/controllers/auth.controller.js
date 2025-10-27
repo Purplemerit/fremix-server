@@ -258,7 +258,6 @@ const getSession = async (req, res) => {
       success: true,
       user: (() => {
         const userObj = user.toJSON();
-        console.log('Session response user:', userObj);
         return userObj;
       })()
     });
