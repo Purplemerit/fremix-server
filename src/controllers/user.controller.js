@@ -151,8 +151,7 @@ const deleteUser = async (req, res) => {
     // Remove all favourites for this user
     await Favourite.deleteMany({ user: userId });
 
-    // Remove all components created by this user
-    await Component.deleteMany({ createdBy: userId });
+    // Note: Components created by this user are NOT deleted - they remain in the database
 
     // Remove user from database
     const user = await User.findByIdAndDelete(userId);
@@ -169,7 +168,7 @@ const deleteUser = async (req, res) => {
 
     res.json({
       success: true,
-      message: 'Account and all related data deleted successfully'
+      message: 'Account deleted successfully. Your components will remain available.'
     });
   } catch (error) {
     console.error('Delete user error:', error);
