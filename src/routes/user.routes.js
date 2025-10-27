@@ -63,9 +63,10 @@ router.patch('/password', requireAuth, updatePassword);
 router.get('/', requireAuth, requireAdmin, getAllUsers);
 
 /**
- * DELETE /api/users/:id - Delete user account
- * Secured with authentication and admin middleware
+ * DELETE /api/user/:id - Delete user account
+ * Users can delete their own account, admins can delete any account
+ * Permission check is handled in the controller
  */
-router.delete('/:id', requireAuth, requireAdmin, deleteUser);
+router.delete('/:id', requireAuth, deleteUser);
 
 module.exports = router;
