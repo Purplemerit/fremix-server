@@ -94,6 +94,7 @@ app.use('/api/users', require('./routes/user.routes'));
 
 // Register component routes
 app.use('/api/components', require('./routes/component.routes'));
+app.use('/api/scraped-components', require('./routes/scraped-components.routes'));
 app.use('/api/favourites', require('./routes/favourite.routes'));
 app.use('/api/submissions', require('./routes/submission.routes'));
 

@@ -81,7 +81,38 @@ router.get('/', async (req, res) => {
       commentCount: c.comments ? c.comments.length : 0
     }));
 
-    res.json(result);
+    // Also fetch from scraped database
+    try {
+      const { MongoClient } = require('mongodb');
+      const SCRAPED_MONGO_URI = "mongodb+srv://avinashfullstackdeveloper_db_user:neOAeULp9ri2732W@cluster0.to4advy.mongodb.net/?appName=Cluster0";
+      const SCRAPED_DB_NAME = "fremix-scraper";
+      const SCRAPED_COLLECTION_NAME = "components";
+      
+      const scrapedClient = await MongoClient.connect(SCRAPED_MONGO_URI);
+      const scrapedDb = scrapedClient.db(SCRAPED_DB_NAME);
+      const scrapedCollection = scrapedDb.collection(SCRAPED_COLLECTION_NAME);
+      
+      const scrapedComponents = await scrapedCollection.find(filter).sort({ createdAt: -1 }).toArray();
+      
+      // Format scraped components to match
+      const formattedScraped = scrapedComponents.map(c => ({
+        ...c,
+        _id: c._id.toString(),
+        likeCount: c.likedBy ? c.likedBy.length : 0,
+        commentCount: c.comments ? c.comments.length : 0,
+        isScraped: true
+      }));
+      
+      scrapedClient.close();
+      
+      // Merge both arrays
+      const merged = [...result, ...formattedScraped];
+      res.json(merged);
+    } catch (scrapedError) {
+      console.error('Error fetching scraped components:', scrapedError);
+      // If scraped fails, just return regular components
+      res.json(result);
+    }
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -116,10 +147,41 @@ router.delete('/:id/comments/:commentId', requireAuth, componentController.delet
 // Get component by ID (must be after specific routes to avoid catching them)
 router.get('/:id', async (req, res) => {
   try {
-    const component = await Component.findById(req.params.id)
+    // Try main database first
+    let component = await Component.findById(req.params.id)
       .populate('createdBy', 'name email avatar');
-    if (!component) return res.status(404).json({ error: 'Component not found' });
-    res.json(component);
+    
+    if (component) {
+      return res.json(component);
+    }
+    
+    // If not found in main DB, try scraped database
+    try {
+      const { MongoClient, ObjectId } = require('mongodb');
+      const SCRAPED_MONGO_URI = "mongodb+srv://avinashfullstackdeveloper_db_user:neOAeULp9ri2732W@cluster0.to4advy.mongodb.net/?appName=Cluster0";
+      const SCRAPED_DB_NAME = "fremix-scraper";
+      const SCRAPED_COLLECTION_NAME = "components";
+      
+      const scrapedClient = await MongoClient.connect(SCRAPED_MONGO_URI);
+      const scrapedDb = scrapedClient.db(SCRAPED_DB_NAME);
+      const scrapedCollection = scrapedDb.collection(SCRAPED_COLLECTION_NAME);
+      
+      // Convert string ID to ObjectId for MongoDB query
+      const scrapedComponent = await scrapedCollection.findOne({ _id: new ObjectId(req.params.id) });
+      scrapedClient.close();
+      
+      if (scrapedComponent) {
+        // Format to match main DB structure
+        scrapedComponent._id = scrapedComponent._id.toString();
+        scrapedComponent.isScraped = true;
+        return res.json(scrapedComponent);
+      }
+    } catch (scrapedError) {
+      console.error('Error fetching from scraped DB:', scrapedError);
+    }
+    
+    // Not found in either database
+    return res.status(404).json({ error: 'Component not found' });
   } catch (err) {
     res.status(400).json({ error: err.message });
   }
