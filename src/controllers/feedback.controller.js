@@ -27,8 +27,23 @@ exports.createFeedback = async (req, res, next) => {
 // GET /api/feedback - Admin only
 exports.getAllFeedback = async (req, res, next) => {
   try {
-    const feedbacks = await Feedback.find({}, 'username rating').sort({ createdAt: -1 });
-    res.json(feedbacks);
+    let { page = 1, limit = 20 } = req.query;
+    page = parseInt(page, 10) || 1;
+    limit = parseInt(limit, 10) || 20;
+    if (limit > 100) limit = 100;
+    const skip = (page - 1) * limit;
+
+    const [feedbacks, total] = await Promise.all([
+      Feedback.find({}, 'username rating').sort({ createdAt: -1 }).skip(skip).limit(limit),
+      Feedback.countDocuments()
+    ]);
+    res.json({
+      feedbacks,
+      page,
+      limit,
+      total,
+      totalPages: Math.ceil(total / limit)
+    });
   } catch (err) {
     next(err);
   }

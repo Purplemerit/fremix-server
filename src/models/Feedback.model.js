@@ -25,4 +25,6 @@ const FeedbackSchema = new mongoose.Schema(
   { timestamps: { createdAt: true, updatedAt: false } }
 );
 
+FeedbackSchema.index({ user: 1 });
+
 module.exports = mongoose.model('Feedback', FeedbackSchema);

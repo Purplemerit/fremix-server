@@ -32,4 +32,6 @@ const BugReportSchema = new Schema(
   }
 );
 
+BugReportSchema.index({ user: 1 });
+
 module.exports = mongoose.model('BugReport', BugReportSchema);

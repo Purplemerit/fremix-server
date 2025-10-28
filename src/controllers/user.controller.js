@@ -187,10 +187,23 @@ const deleteUser = async (req, res) => {
  */
 const getAllUsers = async (req, res) => {
   try {
-    const users = await User.find({}, '-password').lean();
+    let { page = 1, limit = 20 } = req.query;
+    page = parseInt(page, 10) || 1;
+    limit = parseInt(limit, 10) || 20;
+    if (limit > 100) limit = 100;
+
+    const skip = (page - 1) * limit;
+    const [users, total] = await Promise.all([
+      User.find({}, '-password').skip(skip).limit(limit).lean(),
+      User.countDocuments()
+    ]);
     res.json({
       success: true,
-      users
+      users,
+      page,
+      limit,
+      total,
+      totalPages: Math.ceil(total / limit)
     });
   } catch (error) {
     console.error('Get all users error:', error);

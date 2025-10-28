@@ -35,8 +35,23 @@ exports.createBugReport = async (req, res, next) => {
  */
 exports.getAllBugReports = async (req, res, next) => {
   try {
-    const bugReports = await BugReport.find().sort({ createdAt: -1 });
-    res.json(bugReports);
+    let { page = 1, limit = 20 } = req.query;
+    page = parseInt(page, 10) || 1;
+    limit = parseInt(limit, 10) || 20;
+    if (limit > 100) limit = 100;
+    const skip = (page - 1) * limit;
+
+    const [bugReports, total] = await Promise.all([
+      BugReport.find().sort({ createdAt: -1 }).skip(skip).limit(limit),
+      BugReport.countDocuments()
+    ]);
+    res.json({
+      bugReports,
+      page,
+      limit,
+      total,
+      totalPages: Math.ceil(total / limit)
+    });
   } catch (err) {
     next(err);
   }
