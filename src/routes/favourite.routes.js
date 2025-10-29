@@ -31,7 +31,7 @@ router.post('/', requireAuth, async (req, res, next) => {
     // Try to fetch from scraped DB and store as embedded/anonymous favourite
     try {
       const { MongoClient, ObjectId } = require('mongodb');
-      const SCRAPED_MONGO_URI = "mongodb+srv://avinashfullstackdeveloper_db_user:neOAeULp9ri2732W@cluster0.to4advy.mongodb.net/?appName=Cluster0";
+  const SCRAPED_MONGO_URI = process.env.SCRAPED_MONGO_URI;
       const SCRAPED_DB_NAME = "fremix-scraper";
       const SCRAPED_COLLECTION_NAME = "components";
 
