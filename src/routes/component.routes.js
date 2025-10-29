@@ -59,7 +59,10 @@ router.post('/', upload.single('preview'), async (req, res) => {
   }
 });
 
-// List all components (supports ?createdBy=userId filter)
+// Scraper user ID constant (from scraper/fetch_and_store_uiverse.py)
+const SCRAPER_USER_ID = "68e9f1428367a52c9d8014ee";
+
+// List all components (supports ?createdBy=userId, ?creatorStatus=status, and ?excludeScraped=true filters)
 router.get('/', async (req, res) => {
   try {
     // Build query filter
@@ -68,6 +71,20 @@ router.get('/', async (req, res) => {
     // Support filtering by createdBy userId
     if (req.query.createdBy) {
       filter.createdBy = req.query.createdBy;
+    }
+    
+    // Support filtering by creatorStatus
+    if (req.query.creatorStatus) {
+      // Validate creatorStatus value
+      const validStatuses = ['original', 'found', 'modified'];
+      if (validStatuses.includes(req.query.creatorStatus)) {
+        filter.creatorStatus = req.query.creatorStatus;
+      }
+    }
+    
+    // Support excluding scraped components by scraper user ID
+    if (req.query.excludeScraped === 'true') {
+      filter.createdBy = { $ne: SCRAPER_USER_ID };
     }
 
     const components = await Component.find(filter)
@@ -80,6 +97,11 @@ router.get('/', async (req, res) => {
       likeCount: c.likedBy ? c.likedBy.length : 0,
       commentCount: c.comments ? c.comments.length : 0
     }));
+
+    // If excludeScraped is true, return only main database results
+    if (req.query.excludeScraped === 'true') {
+      return res.json(result);
+    }
 
     // Also fetch from scraped database
     try {
