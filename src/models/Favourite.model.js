@@ -1,6 +1,7 @@
 // [`server/src/models/Favourite.model.js`](server/src/models/Favourite.model.js:1)
 const mongoose = require('mongoose');
 
+// Allow either a reference to a Component or embedded scraped data
 const FavouriteSchema = new mongoose.Schema(
   {
     user: {
@@ -11,7 +12,11 @@ const FavouriteSchema = new mongoose.Schema(
     component: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'Component',
-      required: true,
+      required: false,
+    },
+    scrapedComponent: {
+      type: Object,
+      required: false,
     },
     createdAt: {
       type: Date,
@@ -23,7 +28,8 @@ const FavouriteSchema = new mongoose.Schema(
   }
 );
 
-// Compound index to prevent duplicates
-FavouriteSchema.index({ user: 1, component: 1 }, { unique: true });
+// Compound index to prevent duplicates for referenced components
+FavouriteSchema.index({ user: 1, component: 1 }, { unique: true, partialFilterExpression: { component: { $exists: true } } });
+// Prevent duplicates for scrapedComponent by unique hash if needed (not enforced here)
 
 module.exports = mongoose.model('Favourite', FavouriteSchema);

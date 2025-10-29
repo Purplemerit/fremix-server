@@ -11,13 +11,65 @@ router.post('/', requireAuth, async (req, res, next) => {
     if (!component) {
       return res.status(400).json({ error: 'Component ID required' });
     }
-    const favourite = await Favourite.create({
-      user: req.user.id, // use id field from auth middleware
-      component,
-    });
-    res.status(201).json(favourite);
+
+    const mongoose = require('mongoose');
+    const Component = require('../models/Component.model');
+    let componentId = component;
+
+    // Try to find the component in the main collection
+    let found = await Component.findById(componentId);
+
+    if (found) {
+      // User-uploaded or already imported component: store as reference
+      const favourite = await Favourite.create({
+        user: req.user.id,
+        component: found._id,
+      });
+      return res.status(201).json(favourite);
+    } else {
+      // Try to fetch from scraped DB and store as embedded/anonymous favourite
+      try {
+        const { MongoClient, ObjectId } = require('mongodb');
+        const SCRAPED_MONGO_URI = "mongodb+srv://avinashfullstackdeveloper_db_user:neOAeULp9ri2732W@cluster0.to4advy.mongodb.net/?appName=Cluster0";
+        const SCRAPED_DB_NAME = "fremix-scraper";
+        const SCRAPED_COLLECTION_NAME = "components";
+
+        const scrapedClient = await MongoClient.connect(SCRAPED_MONGO_URI);
+        const scrapedDb = scrapedClient.db(SCRAPED_DB_NAME);
+        const scrapedCollection = scrapedDb.collection(SCRAPED_COLLECTION_NAME);
+
+        const scrapedComponent = await scrapedCollection.findOne({ _id: new ObjectId(componentId) });
+        await scrapedClient.close();
+
+        if (scrapedComponent) {
+          // Remove any sensitive or unnecessary fields
+          const { _id, ...scrapedData } = scrapedComponent;
+          // Mark as anonymous
+          scrapedData.anonymous = true;
+
+          // Prevent duplicate anonymous favourites for same user and scraped id
+          const existing = await Favourite.findOne({
+            user: req.user.id,
+            'scrapedComponent._id': componentId,
+          });
+          if (existing) {
+            return res.status(409).json({ error: 'Already favourited' });
+          }
+
+          const favourite = await Favourite.create({
+            user: req.user.id,
+            scrapedComponent: { ...scrapedData, _id: componentId },
+          });
+          return res.status(201).json(favourite);
+        } else {
+          return res.status(404).json({ error: 'Component not found in any database' });
+        }
+      } catch (e) {
+        return res.status(404).json({ error: 'Component not found in any database' });
+      }
+    }
   } catch (err) {
-    // Duplicate error
+    // Duplicate error for referenced components
     if (err.code === 11000) {
       return res.status(409).json({ error: 'Already favourited' });
     }
@@ -28,6 +80,7 @@ router.post('/', requireAuth, async (req, res, next) => {
 // GET /api/favourites - List user's favourites
 router.get('/', requireAuth, async (req, res, next) => {
   try {
+    // Populate only if component ref exists
     const favourites = await Favourite.find({ user: req.user.id })
       .populate({
         path: 'component',
@@ -36,8 +89,25 @@ router.get('/', requireAuth, async (req, res, next) => {
           select: 'name username profilePicture avatar'
         }
       })
-      .sort({ createdAt: -1 });
-    res.json(favourites);
+      .sort({ createdAt: -1 })
+      .lean();
+
+    // Mark anonymous favourites for frontend
+    const result = favourites.map(fav => {
+      if (fav.scrapedComponent) {
+        return {
+          ...fav,
+          isAnonymous: true,
+          scrapedComponent: {
+            ...fav.scrapedComponent,
+            anonymous: true,
+          },
+        };
+      }
+      return { ...fav, isAnonymous: false };
+    });
+
+    res.json(result);
   } catch (err) {
     next(err);
   }
