@@ -202,7 +202,7 @@ router.get('/:id', requireAuth, async (req, res) => {
 // Approve submission (admin only)
 router.post('/:id/approve', requireAuth, requireAdmin, async (req, res) => {
   try {
-    const { reviewNotes } = req.body;
+    const { reviewNotes, publishOption } = req.body;
 
     const submission = await ComponentSubmission.findById(req.params.id)
       .populate('createdBy', 'name email avatar');
@@ -221,6 +221,10 @@ router.post('/:id/approve', requireAuth, requireAdmin, async (req, res) => {
       });
     }
 
+    // Validate publishOption
+    const validSections = ['component', 'community'];
+    const section = validSections.includes(publishOption) ? publishOption : 'component';
+
     // Create the component in the main collection
     const component = await Component.create({
       title: submission.title,
@@ -235,16 +239,18 @@ router.post('/:id/approve', requireAuth, requireAdmin, async (req, res) => {
       createdBy: submission.createdBy._id,
       creatorStatus: submission.creatorStatus,
       comments: [],
-      likedBy: []
+      likedBy: [],
+      publishSection: section
     });
 
     // Update submission status
-    submission.status = 'approved';
-    submission.reviewedBy = req.user.id;
-    submission.reviewedAt = new Date();
-    submission.reviewNotes = reviewNotes || '';
-    submission.approvedComponentId = component._id;
-    await submission.save();
+  submission.status = 'approved';
+  submission.reviewedBy = req.user.id;
+  submission.reviewedAt = new Date();
+  submission.reviewNotes = reviewNotes || '';
+  submission.approvedComponentId = component._id;
+  submission.publishOption = section;
+  await submission.save();
 
     // Populate the component with creator info
     await component.populate('createdBy', 'name email avatar');

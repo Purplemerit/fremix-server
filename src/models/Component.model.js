@@ -19,6 +19,13 @@ const ComponentSchema = new Schema(
     preview: { type: String },
     createdBy: { type: Types.ObjectId, ref: 'User', required: true },
 
+    // Section where the component is published: 'component' or 'community'
+    publishSection: {
+      type: String,
+      enum: ['component', 'community'],
+      default: 'component',
+    },
+
     // Creator status from submission
     creatorStatus: {
       type: String,

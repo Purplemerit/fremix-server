@@ -51,6 +51,12 @@ const ComponentSubmissionSchema = new Schema(
     approvedComponentId: {
       type: Types.ObjectId,
       ref: 'Component'
+    },
+
+    // Option selected at approval (for audit/history)
+    publishOption: {
+      type: String,
+      enum: ['component', 'community'],
     }
   },
   {

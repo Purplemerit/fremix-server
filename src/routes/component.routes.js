@@ -72,7 +72,7 @@ router.get('/', async (req, res) => {
     if (req.query.createdBy) {
       filter.createdBy = req.query.createdBy;
     }
-    
+
     // Support filtering by creatorStatus
     if (req.query.creatorStatus) {
       // Validate creatorStatus value
@@ -81,7 +81,20 @@ router.get('/', async (req, res) => {
         filter.creatorStatus = req.query.creatorStatus;
       }
     }
-    
+
+    // Support filtering by publishSection (component/community)
+    let filterScrapedBySection = false;
+    if (req.query.publishSection) {
+      const validSections = ['component', 'community'];
+      if (validSections.includes(req.query.publishSection)) {
+        filter.publishSection = req.query.publishSection;
+        // If filtering for 'component', also include scraped components
+        if (req.query.publishSection === 'component') {
+          filterScrapedBySection = true;
+        }
+      }
+    }
+
     // Support excluding scraped components by scraper user ID
     if (req.query.excludeScraped === 'true') {
       filter.createdBy = { $ne: SCRAPER_USER_ID };
@@ -106,27 +119,39 @@ router.get('/', async (req, res) => {
     // Also fetch from scraped database
     try {
       const { MongoClient } = require('mongodb');
-  const SCRAPED_MONGO_URI = process.env.SCRAPED_MONGO_URI;
+      const SCRAPED_MONGO_URI = process.env.SCRAPED_MONGO_URI;
       const SCRAPED_DB_NAME = "fremix-scraper";
       const SCRAPED_COLLECTION_NAME = "components";
-      
+
       const scrapedClient = await MongoClient.connect(SCRAPED_MONGO_URI);
       const scrapedDb = scrapedClient.db(SCRAPED_DB_NAME);
       const scrapedCollection = scrapedDb.collection(SCRAPED_COLLECTION_NAME);
-      
-      const scrapedComponents = await scrapedCollection.find(filter).sort({ createdAt: -1 }).toArray();
-      
+
+      let scrapedFilter = { ...filter };
+      // Remove publishSection filter for scraped, unless filtering for 'component'
+      if (filterScrapedBySection) {
+        // Only include scraped components for 'component' section
+        delete scrapedFilter.publishSection;
+      } else if (scrapedFilter.publishSection) {
+        // If filtering for 'community', scraped components should not be included
+        scrapedClient.close();
+        return res.json(result);
+      }
+
+      const scrapedComponents = await scrapedCollection.find(scrapedFilter).sort({ createdAt: -1 }).toArray();
+
       // Format scraped components to match
       const formattedScraped = scrapedComponents.map(c => ({
         ...c,
         _id: c._id.toString(),
         likeCount: c.likedBy ? c.likedBy.length : 0,
         commentCount: c.comments ? c.comments.length : 0,
-        isScraped: true
+        isScraped: true,
+        publishSection: 'component', // Virtual field for filtering
       }));
-      
+
       scrapedClient.close();
-      
+
       // Merge both arrays
       const merged = [...result, ...formattedScraped];
       res.json(merged);
