@@ -112,14 +112,14 @@ router.get('/', async (req, res) => {
         'Input': ['input', 'inputs'],
         'Form': ['form', 'forms'],
         'Pattern': ['pattern', 'patterns'],
-        'Radio buttons': ['radio', 'radio buttons', 'radiobuttons'],
+        'Radio buttons': ['radio', 'radio buttons', 'radiobuttons', 'radio-buttons'],
         'Tooltips': ['tooltip', 'tooltips']
       };
 
       const typeVariants = filterTypeMap[req.query.type];
       if (typeVariants) {
-        // Create regex to match any of the type variants (case-insensitive)
-        filter.type = { $regex: new RegExp(typeVariants.join('|'), 'i') };
+        // Use exact, case-insensitive match for each variant
+        filter.type = { $in: typeVariants.map(v => new RegExp(`^${v}$`, 'i')) };
       }
     }
 
