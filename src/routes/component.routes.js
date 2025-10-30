@@ -101,21 +101,24 @@ router.get('/', async (req, res) => {
     }
 
     // Support filtering by component type
-    if (req.query.type && req.query.type !== 'All') {
-      // Map frontend filter names to database type values
-      const filterTypeMap = {
-        'Button': ['button', 'buttons'],
-        'Toggle switch': ['toggle', 'toggle switch', 'toggleswitch'],
-        'Checkbox': ['checkbox', 'checkboxes'],
-        'Card': ['card', 'cards'],
-        'Loader': ['loader', 'loaders'],
-        'Input': ['input', 'inputs'],
-        'Form': ['form', 'forms'],
-        'Pattern': ['pattern', 'patterns'],
-        'Radio buttons': ['radio', 'radio buttons', 'radiobuttons', 'radio-buttons'],
-        'Tooltips': ['tooltip', 'tooltips']
-      };
+    // --- MIXED/PAGINATED LOGIC FOR "All" ---
+    const filterTypeMap = {
+      'Button': ['button', 'buttons'],
+      'Toggle switch': ['toggle', 'toggle switch', 'toggleswitch', 'toggle-switches'],
+      'Checkbox': ['checkbox', 'checkboxes'],
+      'Card': ['card', 'cards'],
+      'Loader': ['loader', 'loaders'],
+      'Input': ['input', 'inputs'],
+      'Form': ['form', 'forms'],
+      'Pattern': ['pattern', 'patterns'],
+      'Radio buttons': ['radio', 'radio buttons', 'radiobuttons', 'radio-buttons'],
+      'Tooltips': ['tooltip', 'tooltips']
+    };
+    const allTypeKeys = Object.keys(filterTypeMap);
 
+    let isAllTypes = !req.query.type || req.query.type === 'All';
+
+    if (!isAllTypes && req.query.type) {
       const typeVariants = filterTypeMap[req.query.type];
       if (typeVariants) {
         // Use exact, case-insensitive match for each variant
@@ -132,19 +135,61 @@ router.get('/', async (req, res) => {
     const fields = req.query.fields;
     const selectFields = fields ? fields.split(',').join(' ') : '';
 
-    const components = await Component.find(filter)
-      .populate('createdBy', 'name email avatar')
-      .select(selectFields)
-      .sort({ createdAt: -1 })
-      .skip(skip)
-      .limit(limit);
+    let components, result;
+    if (isAllTypes) {
+      // For "All", fetch a balanced/interleaved set of types
+      // Calculate how many per type (try to balance, but allow uneven if not enough)
+      const perType = Math.ceil(limit / allTypeKeys.length);
+      let allResults = [];
+      for (const typeKey of allTypeKeys) {
+        const typeVariants = filterTypeMap[typeKey];
+        const typeFilter = { ...filter, type: { $in: typeVariants.map(v => new RegExp(`^${v}$`, 'i')) } };
+        const comps = await Component.find(typeFilter)
+          .populate('createdBy', 'name email avatar')
+          .select(selectFields)
+          .sort({ createdAt: -1 })
+          .skip(0)
+          .limit(perType * 2); // Fetch extra for interleaving
+        allResults.push(comps);
+      }
+      // Interleave results
+      let interleaved = [];
+      let pointers = Array(allResults.length).fill(0);
+      let added = 0;
+      while (added < limit) {
+        let anyAdded = false;
+        for (let i = 0; i < allResults.length && added < limit; i++) {
+          if (pointers[i] < allResults[i].length) {
+            interleaved.push(allResults[i][pointers[i]]);
+            pointers[i]++;
+            added++;
+            anyAdded = true;
+          }
+        }
+        if (!anyAdded) break;
+      }
+      // Apply pagination (skip/limit)
+      components = interleaved.slice(skip, skip + limit);
+      result = components.map(c => ({
+        ...c.toObject(),
+        likeCount: c.likedBy ? c.likedBy.length : 0,
+        commentCount: c.comments ? c.comments.length : 0
+      }));
+    } else {
+      // Default: single query as before
+      components = await Component.find(filter)
+        .populate('createdBy', 'name email avatar')
+        .select(selectFields)
+        .sort({ createdAt: -1 })
+        .skip(skip)
+        .limit(limit);
 
-    // Add like/comment counts for each component
-    const result = components.map(c => ({
-      ...c.toObject(),
-      likeCount: c.likedBy ? c.likedBy.length : 0,
-      commentCount: c.comments ? c.comments.length : 0
-    }));
+      result = components.map(c => ({
+        ...c.toObject(),
+        likeCount: c.likedBy ? c.likedBy.length : 0,
+        commentCount: c.comments ? c.comments.length : 0
+      }));
+    }
 
     // If excludeScraped is true, return only main database results with pagination
     if (req.query.excludeScraped === 'true') {
@@ -192,16 +237,125 @@ router.get('/', async (req, res) => {
       }
 
       // Get total count from both databases
-      const mainTotal = await Component.countDocuments(filter);
-      const scrapedTotal = await scrapedCollection.countDocuments(scrapedFilter);
-      const totalItems = mainTotal + scrapedTotal;
+      let mainTotal, scrapedTotal, totalItems;
+      let scrapedComponents = [];
+
+      if (isAllTypes) {
+        // For "All", count and fetch per type, interleaved
+        mainTotal = 0;
+        scrapedTotal = 0;
+        let allMainCounts = [];
+        let allScrapedCounts = [];
+        let allMainResults = [];
+        let allScrapedResults = [];
+        const perType = Math.ceil(limit / allTypeKeys.length);
+
+        for (const typeKey of allTypeKeys) {
+          const typeVariants = filterTypeMap[typeKey];
+          const typeFilter = { ...filter, type: { $in: typeVariants.map(v => new RegExp(`^${v}$`, 'i')) } };
+          // Main DB
+          const mainCount = await Component.countDocuments(typeFilter);
+          allMainCounts.push(mainCount);
+          mainTotal += mainCount;
+          // Scraped DB
+          const scrapedCount = await scrapedCollection.countDocuments({ ...scrapedFilter, type: typeFilter.type });
+          allScrapedCounts.push(scrapedCount);
+          scrapedTotal += scrapedCount;
+          // Main results
+          const comps = await Component.find(typeFilter)
+            .populate('createdBy', 'name email avatar')
+            .select(selectFields)
+            .sort({ createdAt: -1 })
+            .skip(0)
+            .limit(perType * 2);
+          allMainResults.push(comps);
+          // Scraped results
+          const projection = {};
+          if (fields) {
+            fields.split(',').forEach(field => {
+              projection[field] = 1;
+            });
+          }
+          const scrapedComps = await scrapedCollection
+            .find({ ...scrapedFilter, type: typeFilter.type }, fields ? { projection } : {})
+            .sort({ createdAt: -1 })
+            .skip(0)
+            .limit(perType * 2)
+            .toArray();
+          allScrapedResults.push(scrapedComps);
+        }
+        totalItems = mainTotal + scrapedTotal;
+
+        // Interleave main and scraped results per type
+        let interleaved = [];
+        let pointers = Array(allTypeKeys.length * 2).fill(0); // [main0, scraped0, main1, scraped1, ...]
+        let sources = [];
+        for (let i = 0; i < allTypeKeys.length; i++) {
+          sources.push(allMainResults[i]);
+          sources.push(allScrapedResults[i]);
+        }
+        let added = 0;
+        while (added < limit + skip) {
+          let anyAdded = false;
+          for (let i = 0; i < sources.length && added < limit + skip; i++) {
+            if (pointers[i] < sources[i].length) {
+              interleaved.push(sources[i][pointers[i]]);
+              pointers[i]++;
+              added++;
+              anyAdded = true;
+            }
+          }
+          if (!anyAdded) break;
+        }
+        // Format scraped items
+        interleaved = interleaved.map(c => {
+          if (!c) return c;
+          if (c._id && typeof c._id !== 'string') c._id = c._id.toString();
+          if (c.createdBy && typeof c.createdBy === 'object' && c.createdBy._id) {
+            // main DB
+            return {
+              ...c.toObject ? c.toObject() : c,
+              likeCount: c.likedBy ? c.likedBy.length : 0,
+              commentCount: c.comments ? c.comments.length : 0
+            };
+          } else {
+            // scraped DB
+            return {
+              ...c,
+              _id: c._id ? c._id.toString() : undefined,
+              likeCount: c.likedBy ? c.likedBy.length : 0,
+              commentCount: c.comments ? c.comments.length : 0,
+              isScraped: true,
+              publishSection: 'component'
+            };
+          }
+        }).filter(Boolean);
+
+        // Apply pagination
+        const paged = interleaved.slice(skip, skip + limit);
+        res.json({
+          components: paged,
+          pagination: {
+            currentPage: page,
+            totalPages: Math.ceil(totalItems / limit),
+            totalItems: totalItems,
+            itemsPerPage: limit
+          }
+        });
+        scrapedClient.close();
+        return;
+      }
+
+      // --- DEFAULT (not "All") ---
+      mainTotal = await Component.countDocuments(filter);
+      scrapedTotal = await scrapedCollection.countDocuments(scrapedFilter);
+      totalItems = mainTotal + scrapedTotal;
 
       // Calculate how many items we need from scraped DB
       const itemsFromMain = result.length;
       const itemsNeededFromScraped = limit - itemsFromMain;
       const scrapedSkip = Math.max(0, skip - mainTotal);
 
-      let scrapedComponents = [];
       if (itemsNeededFromScraped > 0 && scrapedSkip < scrapedTotal) {
         // Build projection object if fields are specified
         const projection = {};
