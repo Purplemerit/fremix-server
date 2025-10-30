@@ -201,6 +201,55 @@ exports.getComments = async (req, res) => {
     const { component, isScraped } = await findComponentInBothDatabases(req.params.id);
     if (!component) return res.status(404).json({ error: 'Component not found' });
 
+    // Populate user data for non-scraped components
+    if (!isScraped) {
+      await component.populate('comments.user', '_id name avatar');
+      await component.populate('comments.replies.user', '_id name avatar');
+    } else {
+      // For scraped components, manually populate user data
+      const { MongoClient, ObjectId } = require('mongodb');
+      const User = require('../models/User.model');
+
+      if (component.comments && component.comments.length > 0) {
+        // Collect all user IDs
+        const userIds = new Set();
+        component.comments.forEach(comment => {
+          if (comment.user) userIds.add(comment.user.toString());
+          if (comment.replies) {
+            comment.replies.forEach(reply => {
+              if (reply.user) userIds.add(reply.user.toString());
+            });
+          }
+        });
+
+        // Fetch user data
+        const users = await User.find({ _id: { $in: Array.from(userIds) } })
+          .select('_id name avatar')
+          .lean();
+
+        const userMap = {};
+        users.forEach(u => {
+          userMap[u._id.toString()] = { _id: u._id, name: u.name, avatar: u.avatar };
+        });
+
+        // Populate comment users
+        component.comments.forEach(comment => {
+          if (comment.user) {
+            const userId = comment.user.toString();
+            comment.user = userMap[userId] || comment.user;
+          }
+          if (comment.replies) {
+            comment.replies.forEach(reply => {
+              if (reply.user) {
+                const userId = reply.user.toString();
+                reply.user = userMap[userId] || reply.user;
+              }
+            });
+          }
+        });
+      }
+    }
+
     res.json({ comments: component.comments || [] });
   } catch (err) {
     res.status(400).json({ error: err.message });
