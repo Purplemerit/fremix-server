@@ -241,14 +241,16 @@ router.get('/', async (req, res) => {
       let scrapedComponents = [];
 
       if (isAllTypes) {
-        // For "All", count and fetch per type, interleaved
+        // For "All", fetch enough items from each type to cover all pages, interleave globally, then paginate
         mainTotal = 0;
         scrapedTotal = 0;
         let allMainCounts = [];
         let allScrapedCounts = [];
         let allMainResults = [];
         let allScrapedResults = [];
-        const perType = Math.ceil(limit / allTypeKeys.length);
+        // Calculate how many items to fetch per type to cover all pages up to the requested page
+        const totalNeeded = page * limit;
+        const perType = Math.ceil(totalNeeded / allTypeKeys.length);
 
         for (const typeKey of allTypeKeys) {
           const typeVariants = filterTypeMap[typeKey];
@@ -261,15 +263,14 @@ router.get('/', async (req, res) => {
           const scrapedCount = await scrapedCollection.countDocuments({ ...scrapedFilter, type: typeFilter.type });
           allScrapedCounts.push(scrapedCount);
           scrapedTotal += scrapedCount;
-          // Main results
+          // Main results (fetch enough to cover all pages)
           const comps = await Component.find(typeFilter)
             .populate('createdBy', 'name email avatar')
             .select(selectFields)
             .sort({ createdAt: -1 })
-            .skip(0)
-            .limit(perType * 2);
+            .limit(perType);
           allMainResults.push(comps);
-          // Scraped results
+          // Scraped results (fetch enough to cover all pages)
           const projection = {};
           if (fields) {
             fields.split(',').forEach(field => {
@@ -279,8 +280,7 @@ router.get('/', async (req, res) => {
           const scrapedComps = await scrapedCollection
             .find({ ...scrapedFilter, type: typeFilter.type }, fields ? { projection } : {})
             .sort({ createdAt: -1 })
-            .skip(0)
-            .limit(perType * 2)
+            .limit(perType)
             .toArray();
           allScrapedResults.push(scrapedComps);
         }
@@ -295,9 +295,10 @@ router.get('/', async (req, res) => {
           sources.push(allScrapedResults[i]);
         }
         let added = 0;
-        while (added < limit + skip) {
+        // Interleave up to totalNeeded
+        while (added < totalNeeded) {
           let anyAdded = false;
-          for (let i = 0; i < sources.length && added < limit + skip; i++) {
+          for (let i = 0; i < sources.length && added < totalNeeded; i++) {
             if (pointers[i] < sources[i].length) {
               interleaved.push(sources[i][pointers[i]]);
               pointers[i]++;
