@@ -67,7 +67,7 @@ router.get('/', async (req, res) => {
   try {
     // Build query filter
     const filter = {};
-    
+
     // Support filtering by createdBy userId
     if (req.query.createdBy) {
       filter.createdBy = req.query.createdBy;
@@ -100,9 +100,44 @@ router.get('/', async (req, res) => {
       filter.createdBy = { $ne: SCRAPER_USER_ID };
     }
 
+    // Support filtering by component type
+    if (req.query.type && req.query.type !== 'All') {
+      // Map frontend filter names to database type values
+      const filterTypeMap = {
+        'Button': ['button', 'buttons'],
+        'Toggle switch': ['toggle', 'toggle switch', 'toggleswitch'],
+        'Checkbox': ['checkbox', 'checkboxes'],
+        'Card': ['card', 'cards'],
+        'Loader': ['loader', 'loaders'],
+        'Input': ['input', 'inputs'],
+        'Form': ['form', 'forms'],
+        'Pattern': ['pattern', 'patterns'],
+        'Radio buttons': ['radio', 'radio buttons', 'radiobuttons'],
+        'Tooltips': ['tooltip', 'tooltips']
+      };
+
+      const typeVariants = filterTypeMap[req.query.type];
+      if (typeVariants) {
+        // Create regex to match any of the type variants (case-insensitive)
+        filter.type = { $regex: new RegExp(typeVariants.join('|'), 'i') };
+      }
+    }
+
+    // Pagination parameters
+    const page = parseInt(req.query.page) || 1;
+    const limit = parseInt(req.query.limit) || 8;
+    const skip = (page - 1) * limit;
+
+    // Check if fields parameter is provided (for lightweight list view)
+    const fields = req.query.fields;
+    const selectFields = fields ? fields.split(',').join(' ') : '';
+
     const components = await Component.find(filter)
       .populate('createdBy', 'name email avatar')
-      .sort({ createdAt: -1 });
+      .select(selectFields)
+      .sort({ createdAt: -1 })
+      .skip(skip)
+      .limit(limit);
 
     // Add like/comment counts for each component
     const result = components.map(c => ({
@@ -111,9 +146,18 @@ router.get('/', async (req, res) => {
       commentCount: c.comments ? c.comments.length : 0
     }));
 
-    // If excludeScraped is true, return only main database results
+    // If excludeScraped is true, return only main database results with pagination
     if (req.query.excludeScraped === 'true') {
-      return res.json(result);
+      const total = await Component.countDocuments(filter);
+      return res.json({
+        components: result,
+        pagination: {
+          currentPage: page,
+          totalPages: Math.ceil(total / limit),
+          totalItems: total,
+          itemsPerPage: limit
+        }
+      });
     }
 
     // Also fetch from scraped database
@@ -135,30 +179,82 @@ router.get('/', async (req, res) => {
       } else if (scrapedFilter.publishSection) {
         // If filtering for 'community', scraped components should not be included
         scrapedClient.close();
-        return res.json(result);
+        const total = await Component.countDocuments(filter);
+        return res.json({
+          components: result,
+          pagination: {
+            currentPage: page,
+            totalPages: Math.ceil(total / limit),
+            totalItems: total,
+            itemsPerPage: limit
+          }
+        });
       }
 
-      const scrapedComponents = await scrapedCollection.find(scrapedFilter).sort({ createdAt: -1 }).toArray();
+      // Get total count from both databases
+      const mainTotal = await Component.countDocuments(filter);
+      const scrapedTotal = await scrapedCollection.countDocuments(scrapedFilter);
+      const totalItems = mainTotal + scrapedTotal;
 
-      // Format scraped components to match
-      const formattedScraped = scrapedComponents.map(c => ({
-        ...c,
-        _id: c._id.toString(),
-        likeCount: c.likedBy ? c.likedBy.length : 0,
-        commentCount: c.comments ? c.comments.length : 0,
-        isScraped: true,
-        publishSection: 'component', // Virtual field for filtering
-      }));
+      // Calculate how many items we need from scraped DB
+      const itemsFromMain = result.length;
+      const itemsNeededFromScraped = limit - itemsFromMain;
+      const scrapedSkip = Math.max(0, skip - mainTotal);
+
+      let scrapedComponents = [];
+      if (itemsNeededFromScraped > 0 && scrapedSkip < scrapedTotal) {
+        // Build projection object if fields are specified
+        const projection = {};
+        if (fields) {
+          fields.split(',').forEach(field => {
+            projection[field] = 1;
+          });
+        }
+
+        scrapedComponents = await scrapedCollection
+          .find(scrapedFilter, fields ? { projection } : {})
+          .sort({ createdAt: -1 })
+          .skip(scrapedSkip)
+          .limit(itemsNeededFromScraped)
+          .toArray();
+
+        // Format scraped components to match
+        scrapedComponents = scrapedComponents.map(c => ({
+          ...c,
+          _id: c._id.toString(),
+          likeCount: c.likedBy ? c.likedBy.length : 0,
+          commentCount: c.comments ? c.comments.length : 0,
+          isScraped: true,
+          publishSection: 'component', // Virtual field for filtering
+        }));
+      }
 
       scrapedClient.close();
 
       // Merge both arrays
-      const merged = [...result, ...formattedScraped];
-      res.json(merged);
+      const merged = [...result, ...scrapedComponents];
+      res.json({
+        components: merged,
+        pagination: {
+          currentPage: page,
+          totalPages: Math.ceil(totalItems / limit),
+          totalItems: totalItems,
+          itemsPerPage: limit
+        }
+      });
     } catch (scrapedError) {
       console.error('Error fetching scraped components:', scrapedError);
-      // If scraped fails, just return regular components
-      res.json(result);
+      // If scraped fails, just return regular components with pagination
+      const total = await Component.countDocuments(filter);
+      res.json({
+        components: result,
+        pagination: {
+          currentPage: page,
+          totalPages: Math.ceil(total / limit),
+          totalItems: total,
+          itemsPerPage: limit
+        }
+      });
     }
   } catch (err) {
     res.status(500).json({ error: err.message });
