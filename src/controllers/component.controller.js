@@ -41,14 +41,11 @@ async function findComponentInBothDatabases(componentId) {
 // POST /api/components/:id/like
 exports.likeComponent = async (req, res) => {
   try {
-    console.log('[likeComponent] Incoming body:', req.body);
-    console.log('[likeComponent] User:', req.user);
     const userId = req.user.id;
     
     const { component, isScraped } = await findComponentInBothDatabases(req.params.id);
     if (!component) return res.status(404).json({ error: 'Component not found' });
 
-    console.log('[likeComponent] Before:', { comments: component.comments, likedBy: component.likedBy });
 
     // Check if user already liked (compare string IDs)
     const alreadyLiked = component.likedBy.some(id => id && id.toString() === userId);
@@ -74,10 +71,7 @@ exports.likeComponent = async (req, res) => {
       } else {
         await component.save();
       }
-      console.log('[likeComponent] Saved component:', component);
     }
-
-    console.log('[likeComponent] After:', { comments: component.comments, likedBy: component.likedBy });
 
     res.json({ success: true, likedBy: component.likedBy });
   } catch (err) {
@@ -88,13 +82,10 @@ exports.likeComponent = async (req, res) => {
 // DELETE /api/components/:id/like
 exports.unlikeComponent = async (req, res) => {
   try {
-    console.log('[unlikeComponent] Incoming body:', req.body);
     const userId = req.user.id;
     
     const { component, isScraped } = await findComponentInBothDatabases(req.params.id);
     if (!component) return res.status(404).json({ error: 'Component not found' });
-
-    console.log('[unlikeComponent] Before:', { comments: component.comments, likedBy: component.likedBy });
 
     component.likedBy = component.likedBy.filter(id => id && id.toString() !== userId);
     
@@ -117,9 +108,6 @@ exports.unlikeComponent = async (req, res) => {
     } else {
       await component.save();
     }
-    console.log('[unlikeComponent] Saved component:', component);
-
-    console.log('[unlikeComponent] After:', { comments: component.comments, likedBy: component.likedBy });
 
     res.json({ success: true, likedBy: component.likedBy });
   } catch (err) {
@@ -366,7 +354,6 @@ exports.deleteComment = async (req, res) => {
 // POST /api/components/:id/view
 exports.trackView = async (req, res) => {
   try {
-    console.log('[trackView] Attempting to track view for ID:', req.params.id);
     
     // Try main database first
     try {
@@ -377,11 +364,9 @@ exports.trackView = async (req, res) => {
       );
       
       if (component) {
-        console.log('[trackView] Updated in main DB, views:', component.views);
         return res.json({ success: true, views: component.views });
       }
     } catch (mainDbError) {
-      console.log('[trackView] Not found in main DB, trying scraped DB...', mainDbError.message);
     }
     
     // Try scraped database
@@ -391,12 +376,10 @@ exports.trackView = async (req, res) => {
       const SCRAPED_DB_NAME = "fremix-scraper";
       const SCRAPED_COLLECTION_NAME = "components";
       
-      console.log('[trackView] Connecting to scraped DB...');
       const scrapedClient = await MongoClient.connect(SCRAPED_MONGO_URI);
       const scrapedDb = scrapedClient.db(SCRAPED_DB_NAME);
       const scrapedCollection = scrapedDb.collection(SCRAPED_COLLECTION_NAME);
       
-      console.log('[trackView] Updating component in scraped DB with ID:', req.params.id);
       const result = await scrapedCollection.findOneAndUpdate(
         { _id: new ObjectId(req.params.id) },
         { $inc: { views: 1 } },
@@ -405,19 +388,15 @@ exports.trackView = async (req, res) => {
       
       await scrapedClient.close();
       
-      console.log('[trackView] Scraped DB result:', result);
-      
       // Check if document was found and updated
       if (result) {
         const views = result.views || 1;
-        console.log('[trackView] Updated in scraped DB, views:', views);
         return res.json({ success: true, views: views });
       }
     } catch (scrapedError) {
       console.error('[trackView] Error in scraped DB:', scrapedError);
     }
     
-    console.log('[trackView] Component not found in either database');
     return res.status(404).json({ error: 'Component not found' });
   } catch (err) {
     console.error('[trackView] Unexpected error:', err);

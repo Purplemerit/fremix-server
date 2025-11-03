@@ -28,8 +28,6 @@ passport.use('google',
       scope: ['profile', 'email']
     },
     async (accessToken, refreshToken, profile, done) => {
-      console.log("=== [passport.js] Google profile ===", JSON.stringify(profile, null, 2));
-      console.log("=== [passport.js] Google profile.photos ===", JSON.stringify(profile.photos, null, 2));
       try {
         // Check if user already exists
         let user = await User.findOne({

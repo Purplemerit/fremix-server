@@ -86,7 +86,6 @@ const register = async (req, res) => {
       message: 'User registered successfully',
       user: (() => {
         const userObj = user.toJSON();
-        console.log('Register response user:', userObj);
         return userObj;
       })()
     });
@@ -163,7 +162,6 @@ const login = async (req, res) => {
       message: 'Login successful',
       user: (() => {
         const userObj = user.toJSON();
-        console.log('Login response user:', userObj);
         return userObj;
       })()
     });

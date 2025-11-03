@@ -35,13 +35,6 @@ router.post('/', requireAuth, async (req, res, next) => {
       const SCRAPED_DB_NAME = "fremix-scraper";
       const SCRAPED_COLLECTION_NAME = "components";
 
-      console.log('[FAVOURITE] Connecting to scraped DB:', {
-        SCRAPED_MONGO_URI,
-        SCRAPED_DB_NAME,
-        SCRAPED_COLLECTION_NAME,
-        componentId,
-      });
-
       const scrapedClient = await MongoClient.connect(SCRAPED_MONGO_URI);
       const scrapedDb = scrapedClient.db(SCRAPED_DB_NAME);
       const scrapedCollection = scrapedDb.collection(SCRAPED_COLLECTION_NAME);
@@ -53,7 +46,6 @@ router.post('/', requireAuth, async (req, res, next) => {
         console.error('[FAVOURITE] Error converting componentId to ObjectId or querying:', err);
       }
 
-      console.log('[FAVOURITE] Scraped component result:', scrapedComponent);
       await scrapedClient.close();
 
       if (scrapedComponent) {

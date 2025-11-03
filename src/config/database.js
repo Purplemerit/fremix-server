@@ -7,7 +7,7 @@ const connectDB = async () => {
       // but you can add other options here if needed
     });
 
-    console.log(`MongoDB Connected: ${conn.connection.host}`);
+    console.log('MongoDB Connected');
 
     // Handle connection events
     mongoose.connection.on('error', (err) => {
